@@ -1,0 +1,2 @@
+# Optional: official Adaption Labs SDK (https://docs.adaptionlabs.ai), verified at this version.
+adaption==0.21.0

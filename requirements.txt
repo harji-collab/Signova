@@ -1,0 +1,17 @@
+# SIGNOVA core runtime (backend API, real-time recognition, speech, LLM client)
+# Python 3.10.x, Windows/Linux/macOS. CPU-only by default.
+fastapi==0.115.6
+uvicorn[standard]==0.32.1
+pydantic==2.10.4
+pydantic-settings==2.7.0
+SQLAlchemy==2.0.36
+httpx==0.28.1
+python-multipart==0.0.20
+numpy==1.26.4
+onnxruntime==1.20.1
+faster-whisper==1.1.0
+# transitive pins required by faster-whisper 1.1.0 (it imports `requests` directly)
+requests==2.32.3
+huggingface-hub==0.26.5
+ctranslate2==4.5.0
+tokenizers==0.21.0

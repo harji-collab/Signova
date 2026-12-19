@@ -1,0 +1,8 @@
+# SIGNOVA ML training / offline collection stack.
+# torch below is the CPU wheel from PyPI. For optional CUDA acceleration on an
+# NVIDIA GPU, install torch from the PyTorch CUDA index instead (see docs/ML_PIPELINE.md).
+-r requirements.txt
+torch==2.5.1
+onnx==1.17.0
+scikit-learn==1.5.2
+mediapipe==0.10.21

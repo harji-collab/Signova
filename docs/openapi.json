@@ -1,0 +1,5650 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "SIGNOVA API",
+  "description": "Offline-first two-way Indian Sign Language communication platform. See docs/API_CONTRACT.md for the full frontend integration contract.",
+  "version": "0.1.0"
+ },
+ "paths": {
+  "/api/health": {
+   "get": {
+    "tags": [
+     "system"
+    ],
+    "summary": "Liveness check",
+    "operationId": "health_api_health_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HealthResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/system/status": {
+   "get": {
+    "tags": [
+     "system"
+    ],
+    "summary": "Component readiness + setup steps",
+    "operationId": "system_status_api_system_status_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SystemStatusResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/vocabulary": {
+   "get": {
+    "tags": [
+     "system",
+     "vocabulary"
+    ],
+    "summary": "Get Vocabulary",
+    "operationId": "get_vocabulary_api_vocabulary_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/VocabularyResponse"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "system",
+     "vocabulary"
+    ],
+    "summary": "Add a candidate sign (starts unvalidated)",
+    "operationId": "add_sign_api_vocabulary_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AddSignRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/VocabularyEntryOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/vocabulary/{gloss}/validation": {
+   "post": {
+    "tags": [
+     "system",
+     "vocabulary"
+    ],
+    "summary": "Record human validation of a sign (validated_by + reference required)",
+    "operationId": "validate_sign_api_vocabulary__gloss__validation_post",
+    "parameters": [
+     {
+      "name": "gloss",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Gloss"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ValidateSignRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/VocabularyEntryOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/users/{user_id}": {
+   "get": {
+    "tags": [
+     "system",
+     "personalization"
+    ],
+    "summary": "Get User",
+    "operationId": "get_user_api_users__user_id__get",
+    "parameters": [
+     {
+      "name": "user_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "User Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UserProfileOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "put": {
+    "tags": [
+     "system",
+     "personalization"
+    ],
+    "summary": "Update User",
+    "operationId": "update_user_api_users__user_id__put",
+    "parameters": [
+     {
+      "name": "user_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "User Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/UserProfileUpdate"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UserProfileOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/users/{user_id}/calibration": {
+   "post": {
+    "tags": [
+     "system",
+     "personalization"
+    ],
+    "summary": "Calibrate rest position from 2-5 s of resting-hands landmarks",
+    "operationId": "calibrate_api_users__user_id__calibration_post",
+    "parameters": [
+     {
+      "name": "user_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "User Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CalibrationRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/privacy/summary": {
+   "get": {
+    "tags": [
+     "system",
+     "privacy"
+    ],
+    "summary": "Privacy Summary",
+    "operationId": "privacy_summary_api_privacy_summary_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PrivacySummaryResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/privacy/delete": {
+   "post": {
+    "tags": [
+     "system",
+     "privacy"
+    ],
+    "summary": "Permanently delete local data (confirm='DELETE')",
+    "operationId": "privacy_delete_api_privacy_delete_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DeleteDataRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/recognition/predict": {
+   "post": {
+    "tags": [
+     "recognition"
+    ],
+    "summary": "Classify one already-segmented landmark sequence (stateless)",
+    "operationId": "predict_api_recognition_predict_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PredictRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PredictionOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/models": {
+   "get": {
+    "tags": [
+     "recognition",
+     "models"
+    ],
+    "summary": "List Models",
+    "operationId": "list_models_api_models_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ModelsResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/models/{model_id}": {
+   "get": {
+    "tags": [
+     "recognition",
+     "models"
+    ],
+    "summary": "Get Model",
+    "operationId": "get_model_api_models__model_id__get",
+    "parameters": [
+     {
+      "name": "model_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Model Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ModelVersionOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/models/{model_id}/deploy": {
+   "post": {
+    "tags": [
+     "recognition",
+     "models"
+    ],
+    "summary": "Explicitly deploy a trained candidate (replaces current model of the same kind)",
+    "operationId": "deploy_model_api_models__model_id__deploy_post",
+    "parameters": [
+     {
+      "name": "model_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Model Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DeployRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ModelVersionOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/models/rollback/{kind}": {
+   "post": {
+    "tags": [
+     "recognition",
+     "models"
+    ],
+    "summary": "Re-deploy the previously deployed model of this kind",
+    "operationId": "rollback_model_api_models_rollback__kind__post",
+    "parameters": [
+     {
+      "name": "kind",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "enum": [
+        "static",
+        "dynamic"
+       ],
+       "type": "string",
+       "title": "Kind"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ModelVersionOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/evaluation/metrics": {
+   "get": {
+    "tags": [
+     "recognition",
+     "training"
+    ],
+    "summary": "Full evaluation report of a trained model (defaults to the deployed model of `kind`)",
+    "operationId": "evaluation_metrics_api_evaluation_metrics_get",
+    "parameters": [
+     {
+      "name": "model_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Model Id"
+      }
+     },
+     {
+      "name": "kind",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "static",
+        "dynamic"
+       ],
+       "type": "string",
+       "default": "static",
+       "title": "Kind"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EvaluationMetricsResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/datasets/samples": {
+   "post": {
+    "tags": [
+     "datasets"
+    ],
+    "summary": "Store one recorded landmark sample (no images/video)",
+    "operationId": "create_sample_api_datasets_samples_post",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SampleCreateRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SampleOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "tags": [
+     "datasets"
+    ],
+    "summary": "List Samples",
+    "operationId": "list_samples_api_datasets_samples_get",
+    "parameters": [
+     {
+      "name": "label",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Label"
+      }
+     },
+     {
+      "name": "kind",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "static",
+          "dynamic"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Kind"
+      }
+     },
+     {
+      "name": "signer_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Signer Id"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 5000,
+       "minimum": 1,
+       "default": 200,
+       "title": "Limit"
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "default": 0,
+       "title": "Offset"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SampleListResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/datasets/samples/{sample_id}": {
+   "get": {
+    "tags": [
+     "datasets"
+    ],
+    "summary": "Sample metadata + landmark frames for review",
+    "operationId": "get_sample_api_datasets_samples__sample_id__get",
+    "parameters": [
+     {
+      "name": "sample_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Sample Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SampleDetailResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "datasets"
+    ],
+    "summary": "Delete Sample",
+    "operationId": "delete_sample_api_datasets_samples__sample_id__delete",
+    "parameters": [
+     {
+      "name": "sample_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Sample Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OkResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/datasets/statistics": {
+   "get": {
+    "tags": [
+     "datasets"
+    ],
+    "summary": "Class balance, signers, versions and training readiness",
+    "operationId": "statistics_api_datasets_statistics_get",
+    "parameters": [
+     {
+      "name": "min_samples_per_class",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 1000,
+       "minimum": 2,
+       "default": 10,
+       "title": "Min Samples Per Class"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DatasetStatisticsResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/datasets/versions": {
+   "get": {
+    "tags": [
+     "datasets"
+    ],
+    "summary": "List Versions",
+    "operationId": "list_versions_api_datasets_versions_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/DatasetVersionOut"
+         },
+         "type": "array",
+         "title": "Response List Versions Api Datasets Versions Get"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "datasets"
+    ],
+    "summary": "Freeze an immutable dataset version from current samples",
+    "operationId": "create_version_api_datasets_versions_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DatasetVersionCreate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DatasetVersionOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/training/start": {
+   "post": {
+    "tags": [
+     "datasets",
+     "training"
+    ],
+    "summary": "Start a training job (never deploys automatically)",
+    "operationId": "start_training_api_training_start_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TrainingStartRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TrainingJobOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/training/status": {
+   "get": {
+    "tags": [
+     "datasets",
+     "training"
+    ],
+    "summary": "Training Status",
+    "operationId": "training_status_api_training_status_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TrainingStatusResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/training/jobs/{job_id}": {
+   "get": {
+    "tags": [
+     "datasets",
+     "training"
+    ],
+    "summary": "Training Job",
+    "operationId": "training_job_api_training_jobs__job_id__get",
+    "parameters": [
+     {
+      "name": "job_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Job Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TrainingJobOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/training/cancel": {
+   "post": {
+    "tags": [
+     "datasets",
+     "training"
+    ],
+    "summary": "Cancel Training",
+    "operationId": "cancel_training_api_training_cancel_post",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TrainingJobOut"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/translation/gloss-to-text": {
+   "post": {
+    "tags": [
+     "translation"
+    ],
+    "summary": "Confirmed sign glosses -> sentence (LLM suggestion validated, literal fallback)",
+    "operationId": "gloss_to_text_api_translation_gloss_to_text_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/GlossToTextRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/GlossToTextResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/translation/text-to-gloss": {
+   "post": {
+    "tags": [
+     "translation"
+    ],
+    "summary": "Text -> constrained gloss sequence + sign playback plan",
+    "operationId": "text_to_gloss_api_translation_text_to_gloss_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TextToGlossRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TextToGlossResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/speech/transcribe": {
+   "post": {
+    "tags": [
+     "speech"
+    ],
+    "summary": "Transcribe an audio clip with local Faster-Whisper (audio is not stored)",
+    "operationId": "transcribe_api_speech_transcribe_post",
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_transcribe_api_speech_transcribe_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TranscriptionResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/speech/synthesize": {
+   "post": {
+    "tags": [
+     "speech"
+    ],
+    "summary": "Optional local TTS (disabled by default; the browser SpeechSynthesis API is primary)",
+    "operationId": "synthesize_api_speech_synthesize_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SynthesizeRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "audio/wav": {}
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/sign-assets": {
+   "get": {
+    "tags": [
+     "sign-assets"
+    ],
+    "summary": "List Assets",
+    "operationId": "list_assets_api_sign_assets_get",
+    "parameters": [
+     {
+      "name": "gloss",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Gloss"
+      }
+     },
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "pending",
+          "validated",
+          "rejected"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Status"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SignAssetListResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "sign-assets"
+    ],
+    "summary": "Upload a licensed / self-recorded sign asset (starts as pending review)",
+    "operationId": "upload_asset_api_sign_assets_post",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_upload_asset_api_sign_assets_post"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SignAssetOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/sign-assets/{asset_id}/validation": {
+   "post": {
+    "tags": [
+     "sign-assets"
+    ],
+    "summary": "Validate Asset",
+    "operationId": "validate_asset_api_sign_assets__asset_id__validation_post",
+    "parameters": [
+     {
+      "name": "asset_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Asset Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AssetValidationRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SignAssetOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/sign-assets/{asset_id}": {
+   "delete": {
+    "tags": [
+     "sign-assets"
+    ],
+    "summary": "Delete Asset",
+    "operationId": "delete_asset_api_sign_assets__asset_id__delete",
+    "parameters": [
+     {
+      "name": "asset_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Asset Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OkResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/sign-assets/sync": {
+   "post": {
+    "tags": [
+     "sign-assets"
+    ],
+    "summary": "Re-read assets/signs/manifest.json",
+    "operationId": "sync_assets_api_sign_assets_sync_post",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/feedback": {
+   "post": {
+    "tags": [
+     "personalization"
+    ],
+    "summary": "Submit a correction (enters the review queue; never auto-trains)",
+    "operationId": "create_feedback_api_feedback_post",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FeedbackCreate"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "tags": [
+     "personalization"
+    ],
+    "summary": "List Feedback",
+    "operationId": "list_feedback_api_feedback_get",
+    "parameters": [
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "pending",
+          "approved",
+          "rejected"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Status"
+      }
+     },
+     {
+      "name": "kind",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "gesture_label",
+          "language"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Kind"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 1000,
+       "minimum": 1,
+       "default": 100,
+       "title": "Limit"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FeedbackListResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/feedback/{item_id}/review": {
+   "post": {
+    "tags": [
+     "personalization"
+    ],
+    "summary": "Approve (adds sample/example) or reject a queued correction",
+    "operationId": "review_feedback_api_feedback__item_id__review_post",
+    "parameters": [
+     {
+      "name": "item_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Item Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReviewDecision"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FeedbackOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/adaptation/status": {
+   "get": {
+    "tags": [
+     "adaptation"
+    ],
+    "summary": "Adaptation Status",
+    "operationId": "adaptation_status_api_adaptation_status_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AdaptationStatusResponse"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/adaptation/examples": {
+   "post": {
+    "tags": [
+     "adaptation"
+    ],
+    "summary": "Add a curated gloss->text example (deduplicated; train or held-out)",
+    "operationId": "add_example_api_adaptation_examples_post",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LanguageExampleCreate"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "tags": [
+     "adaptation"
+    ],
+    "summary": "List Examples",
+    "operationId": "list_examples_api_adaptation_examples_get",
+    "parameters": [
+     {
+      "name": "split",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "train",
+          "heldout"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Split"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/adaptation/datasets/export": {
+   "post": {
+    "tags": [
+     "adaptation"
+    ],
+    "summary": "Run the local quality pipeline and write JSONL files (nothing is uploaded)",
+    "operationId": "export_dataset_api_adaptation_datasets_export_post",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/adaptation/datasets/upload": {
+   "post": {
+    "tags": [
+     "adaptation"
+    ],
+    "summary": "Upload the TRAIN split to Adaption Labs (requires key + consent + confirmation)",
+    "operationId": "upload_dataset_api_adaptation_datasets_upload_post",
+    "parameters": [
+     {
+      "name": "user_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "default": "local",
+       "title": "User Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AdaptationUploadRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AdaptationJobOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/adaptation/jobs/{job_id}/refresh": {
+   "post": {
+    "tags": [
+     "adaptation"
+    ],
+    "summary": "Refresh Job",
+    "operationId": "refresh_job_api_adaptation_jobs__job_id__refresh_post",
+    "parameters": [
+     {
+      "name": "job_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Job Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AdaptationJobOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/adaptation/evaluate": {
+   "post": {
+    "tags": [
+     "adaptation"
+    ],
+    "summary": "Compare base vs adapted local LLMs on the held-out set (both served by Ollama)",
+    "operationId": "evaluate_language_api_adaptation_evaluate_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LanguageEvalRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "schemas": {
+   "AdaptationJobOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "provider": {
+      "type": "string",
+      "title": "Provider"
+     },
+     "operation": {
+      "type": "string",
+      "title": "Operation"
+     },
+     "remote_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Remote Id"
+     },
+     "status": {
+      "type": "string",
+      "title": "Status"
+     },
+     "request": {
+      "type": "object",
+      "title": "Request"
+     },
+     "response": {
+      "anyOf": [
+       {
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Response"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "created_at": {
+      "type": "string",
+      "title": "Created At"
+     },
+     "updated_at": {
+      "type": "string",
+      "title": "Updated At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "provider",
+     "operation",
+     "status",
+     "request",
+     "created_at",
+     "updated_at"
+    ],
+    "title": "AdaptationJobOut"
+   },
+   "AdaptationStatusResponse": {
+    "properties": {
+     "provider": {
+      "type": "string",
+      "title": "Provider",
+      "default": "adaption_labs"
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "disabled",
+       "not_configured",
+       "sdk_missing",
+       "ready",
+       "error"
+      ],
+      "title": "State"
+     },
+     "message": {
+      "type": "string",
+      "title": "Message"
+     },
+     "sdk_installed": {
+      "type": "boolean",
+      "title": "Sdk Installed"
+     },
+     "sdk_version": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sdk Version"
+     },
+     "setup_steps": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Setup Steps"
+     },
+     "capabilities": {
+      "items": {
+       "$ref": "#/components/schemas/ProviderCapability"
+      },
+      "type": "array",
+      "title": "Capabilities"
+     },
+     "examples": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "type": "object",
+      "title": "Examples"
+     },
+     "jobs": {
+      "items": {
+       "$ref": "#/components/schemas/AdaptationJobOut"
+      },
+      "type": "array",
+      "title": "Jobs"
+     }
+    },
+    "type": "object",
+    "required": [
+     "state",
+     "message",
+     "sdk_installed",
+     "setup_steps",
+     "capabilities",
+     "examples",
+     "jobs"
+    ],
+    "title": "AdaptationStatusResponse"
+   },
+   "AdaptationUploadRequest": {
+    "properties": {
+     "confirm_external_upload": {
+      "type": "boolean",
+      "title": "Confirm External Upload",
+      "description": "must be true: data leaves this machine"
+     },
+     "run_adapt": {
+      "type": "boolean",
+      "title": "Run Adapt",
+      "default": false
+     },
+     "estimate_only": {
+      "type": "boolean",
+      "title": "Estimate Only",
+      "default": true
+     },
+     "deduplication": {
+      "type": "boolean",
+      "title": "Deduplication",
+      "default": true
+     },
+     "prompt_rephrase": {
+      "type": "boolean",
+      "title": "Prompt Rephrase",
+      "default": false
+     }
+    },
+    "type": "object",
+    "required": [
+     "confirm_external_upload"
+    ],
+    "title": "AdaptationUploadRequest"
+   },
+   "AddSignRequest": {
+    "properties": {
+     "gloss": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{0,39}$",
+      "title": "Gloss"
+     },
+     "english": {
+      "type": "string",
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "English"
+     },
+     "tamil": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 80
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tamil"
+     },
+     "english_synonyms": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "English Synonyms"
+     },
+     "tamil_synonyms": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Tamil Synonyms"
+     },
+     "category": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Category"
+     }
+    },
+    "type": "object",
+    "required": [
+     "gloss",
+     "english"
+    ],
+    "title": "AddSignRequest"
+   },
+   "Alternative": {
+    "properties": {
+     "gloss": {
+      "type": "string",
+      "title": "Gloss"
+     },
+     "probability": {
+      "type": "number",
+      "title": "Probability"
+     }
+    },
+    "type": "object",
+    "required": [
+     "gloss",
+     "probability"
+    ],
+    "title": "Alternative"
+   },
+   "AssetValidationRequest": {
+    "properties": {
+     "status": {
+      "type": "string",
+      "enum": [
+       "validated",
+       "rejected",
+       "pending"
+      ],
+      "title": "Status"
+     },
+     "validated_by": {
+      "type": "string",
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Validated By"
+     },
+     "notes": {
+      "type": "string",
+      "maxLength": 1000,
+      "title": "Notes",
+      "default": ""
+     }
+    },
+    "type": "object",
+    "required": [
+     "status",
+     "validated_by"
+    ],
+    "title": "AssetValidationRequest"
+   },
+   "Body_transcribe_api_speech_transcribe_post": {
+    "properties": {
+     "file": {
+      "type": "string",
+      "format": "binary",
+      "title": "File",
+      "description": "audio: webm/ogg/wav/mp3/m4a, <= 60 s"
+     },
+     "language": {
+      "type": "string",
+      "enum": [
+       "en",
+       "ta",
+       "auto"
+      ],
+      "title": "Language",
+      "default": "en"
+     }
+    },
+    "type": "object",
+    "required": [
+     "file"
+    ],
+    "title": "Body_transcribe_api_speech_transcribe_post"
+   },
+   "Body_upload_asset_api_sign_assets_post": {
+    "properties": {
+     "file": {
+      "type": "string",
+      "format": "binary",
+      "title": "File"
+     },
+     "gloss": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{0,39}$",
+      "title": "Gloss"
+     },
+     "source": {
+      "type": "string",
+      "maxLength": 512,
+      "minLength": 1,
+      "title": "Source"
+     },
+     "license": {
+      "type": "string",
+      "maxLength": 256,
+      "minLength": 1,
+      "title": "License"
+     },
+     "attribution": {
+      "type": "string",
+      "maxLength": 512,
+      "title": "Attribution",
+      "default": ""
+     },
+     "duration_ms": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 60000.0,
+        "minimum": 100.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Duration Ms"
+     },
+     "notes": {
+      "type": "string",
+      "maxLength": 1000,
+      "title": "Notes",
+      "default": ""
+     }
+    },
+    "type": "object",
+    "required": [
+     "file",
+     "gloss",
+     "source",
+     "license"
+    ],
+    "title": "Body_upload_asset_api_sign_assets_post"
+   },
+   "CalibrationRequest": {
+    "properties": {
+     "frames": {
+      "items": {
+       "$ref": "#/components/schemas/LandmarkFrameIn"
+      },
+      "type": "array",
+      "maxItems": 300,
+      "minItems": 10,
+      "title": "Frames",
+      "description": "2-5 s of the user resting hands in their neutral position"
+     }
+    },
+    "type": "object",
+    "required": [
+     "frames"
+    ],
+    "title": "CalibrationRequest"
+   },
+   "ComponentStatus": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "ready",
+       "degraded",
+       "unavailable",
+       "disabled",
+       "untrained",
+       "not_configured",
+       "error"
+      ],
+      "title": "State"
+     },
+     "detail": {
+      "type": "string",
+      "title": "Detail",
+      "default": ""
+     },
+     "meta": {
+      "type": "object",
+      "title": "Meta"
+     },
+     "setup_steps": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Setup Steps"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "state"
+    ],
+    "title": "ComponentStatus"
+   },
+   "ConfusionMatrix": {
+    "properties": {
+     "labels": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Labels"
+     },
+     "matrix": {
+      "items": {
+       "items": {
+        "type": "integer"
+       },
+       "type": "array"
+      },
+      "type": "array",
+      "title": "Matrix"
+     }
+    },
+    "type": "object",
+    "required": [
+     "labels",
+     "matrix"
+    ],
+    "title": "ConfusionMatrix"
+   },
+   "DatasetStatisticsResponse": {
+    "properties": {
+     "total_samples": {
+      "type": "integer",
+      "title": "Total Samples"
+     },
+     "by_kind": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "type": "object",
+      "title": "By Kind"
+     },
+     "signers": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Signers"
+     },
+     "labels": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/LabelStats"
+      },
+      "type": "object",
+      "title": "Labels"
+     },
+     "imbalance_ratio": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Imbalance Ratio"
+     },
+     "versions": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Versions"
+     },
+     "readiness": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/KindReadiness"
+      },
+      "type": "object",
+      "title": "Readiness"
+     },
+     "warnings": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Warnings"
+     },
+     "min_samples_per_class": {
+      "type": "integer",
+      "title": "Min Samples Per Class"
+     }
+    },
+    "type": "object",
+    "required": [
+     "total_samples",
+     "by_kind",
+     "signers",
+     "labels",
+     "versions",
+     "readiness",
+     "warnings",
+     "min_samples_per_class"
+    ],
+    "title": "DatasetStatisticsResponse"
+   },
+   "DatasetVersionCreate": {
+    "properties": {
+     "note": {
+      "type": "string",
+      "maxLength": 500,
+      "title": "Note",
+      "default": ""
+     },
+     "labels": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Labels"
+     }
+    },
+    "type": "object",
+    "title": "DatasetVersionCreate"
+   },
+   "DatasetVersionOut": {
+    "properties": {
+     "version": {
+      "type": "string",
+      "title": "Version"
+     },
+     "created_at": {
+      "type": "string",
+      "title": "Created At"
+     },
+     "note": {
+      "type": "string",
+      "title": "Note"
+     },
+     "n_samples": {
+      "type": "integer",
+      "title": "N Samples"
+     },
+     "label_counts": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "type": "object",
+      "title": "Label Counts"
+     }
+    },
+    "type": "object",
+    "required": [
+     "version",
+     "created_at",
+     "note",
+     "n_samples",
+     "label_counts"
+    ],
+    "title": "DatasetVersionOut"
+   },
+   "DeleteDataRequest": {
+    "properties": {
+     "scope": {
+      "type": "string",
+      "enum": [
+       "all",
+       "samples",
+       "feedback",
+       "profiles",
+       "language_examples",
+       "adaptation_jobs",
+       "models"
+      ],
+      "title": "Scope"
+     },
+     "user_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 64
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "User Id"
+     },
+     "confirm": {
+      "type": "string",
+      "const": "DELETE",
+      "title": "Confirm"
+     }
+    },
+    "type": "object",
+    "required": [
+     "scope",
+     "confirm"
+    ],
+    "title": "DeleteDataRequest"
+   },
+   "DeployRequest": {
+    "properties": {
+     "confirm": {
+      "type": "boolean",
+      "title": "Confirm",
+      "description": "must be true: deployment is always an explicit user action"
+     },
+     "notes": {
+      "type": "string",
+      "title": "Notes",
+      "default": ""
+     }
+    },
+    "type": "object",
+    "required": [
+     "confirm"
+    ],
+    "title": "DeployRequest"
+   },
+   "EpochRecord": {
+    "properties": {
+     "epoch": {
+      "type": "integer",
+      "title": "Epoch"
+     },
+     "train_loss": {
+      "type": "number",
+      "title": "Train Loss"
+     },
+     "val_loss": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Val Loss"
+     },
+     "train_accuracy": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Train Accuracy"
+     },
+     "val_accuracy": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Val Accuracy"
+     }
+    },
+    "type": "object",
+    "required": [
+     "epoch",
+     "train_loss"
+    ],
+    "title": "EpochRecord"
+   },
+   "EvaluationMetricsResponse": {
+    "properties": {
+     "model_id": {
+      "type": "string",
+      "title": "Model Id"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "static",
+       "dynamic"
+      ],
+      "title": "Kind"
+     },
+     "dataset_version": {
+      "type": "string",
+      "title": "Dataset Version"
+     },
+     "generated_at": {
+      "type": "string",
+      "title": "Generated At"
+     },
+     "split": {
+      "type": "object",
+      "title": "Split"
+     },
+     "metrics": {
+      "additionalProperties": {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "type": "object",
+      "title": "Metrics"
+     },
+     "per_class": {
+      "items": {
+       "$ref": "#/components/schemas/PerClassMetric"
+      },
+      "type": "array",
+      "title": "Per Class"
+     },
+     "confusion_matrix": {
+      "$ref": "#/components/schemas/ConfusionMatrix"
+     },
+     "model_size_bytes": {
+      "type": "integer",
+      "title": "Model Size Bytes"
+     },
+     "latency_ms": {
+      "$ref": "#/components/schemas/LatencyStats"
+     },
+     "comparison": {
+      "anyOf": [
+       {
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Comparison"
+     },
+     "warnings": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Warnings"
+     }
+    },
+    "type": "object",
+    "required": [
+     "model_id",
+     "kind",
+     "dataset_version",
+     "generated_at",
+     "split",
+     "metrics",
+     "per_class",
+     "confusion_matrix",
+     "model_size_bytes",
+     "latency_ms"
+    ],
+    "title": "EvaluationMetricsResponse"
+   },
+   "FeedbackCreate": {
+    "properties": {
+     "user_id": {
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^[A-Za-z0-9_.-]+$",
+      "title": "User Id",
+      "default": "local"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "gesture_label",
+       "language"
+      ],
+      "title": "Kind"
+     },
+     "predicted": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 2000
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Predicted"
+     },
+     "corrected": {
+      "type": "string",
+      "maxLength": 2000,
+      "minLength": 1,
+      "title": "Corrected"
+     },
+     "context": {
+      "anyOf": [
+       {
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Context"
+     },
+     "frames": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/LandmarkFrameIn"
+        },
+        "type": "array",
+        "maxItems": 300
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Frames"
+     },
+     "sample_kind": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "static",
+         "dynamic"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sample Kind"
+     },
+     "consent_training": {
+      "type": "boolean",
+      "title": "Consent Training",
+      "default": false
+     },
+     "consent_adaptation": {
+      "type": "boolean",
+      "title": "Consent Adaptation",
+      "default": false
+     }
+    },
+    "type": "object",
+    "required": [
+     "kind",
+     "corrected"
+    ],
+    "title": "FeedbackCreate"
+   },
+   "FeedbackListResponse": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/FeedbackOut"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "total": {
+      "type": "integer",
+      "title": "Total"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "total"
+    ],
+    "title": "FeedbackListResponse"
+   },
+   "FeedbackOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "user_id": {
+      "type": "string",
+      "title": "User Id"
+     },
+     "kind": {
+      "type": "string",
+      "title": "Kind"
+     },
+     "predicted": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Predicted"
+     },
+     "corrected": {
+      "type": "string",
+      "title": "Corrected"
+     },
+     "context": {
+      "anyOf": [
+       {
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Context"
+     },
+     "sample_kind": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sample Kind"
+     },
+     "has_landmarks": {
+      "type": "boolean",
+      "title": "Has Landmarks"
+     },
+     "consent_training": {
+      "type": "boolean",
+      "title": "Consent Training"
+     },
+     "consent_adaptation": {
+      "type": "boolean",
+      "title": "Consent Adaptation"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "pending",
+       "approved",
+       "rejected"
+      ],
+      "title": "Status"
+     },
+     "review_note": {
+      "type": "string",
+      "title": "Review Note",
+      "default": ""
+     },
+     "resulting_sample_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Resulting Sample Id"
+     },
+     "created_at": {
+      "type": "string",
+      "title": "Created At"
+     },
+     "reviewed_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reviewed At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "user_id",
+     "kind",
+     "corrected",
+     "has_landmarks",
+     "consent_training",
+     "consent_adaptation",
+     "status",
+     "created_at"
+    ],
+    "title": "FeedbackOut"
+   },
+   "GlossToTextRequest": {
+    "properties": {
+     "glosses": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "maxItems": 64,
+      "minItems": 1,
+      "title": "Glosses",
+      "description": "user-confirmed gloss tokens, in order"
+     },
+     "target_language": {
+      "type": "string",
+      "enum": [
+       "en",
+       "ta"
+      ],
+      "title": "Target Language",
+      "default": "en"
+     },
+     "use_llm": {
+      "type": "boolean",
+      "title": "Use Llm",
+      "default": true
+     }
+    },
+    "type": "object",
+    "required": [
+     "glosses"
+    ],
+    "title": "GlossToTextRequest"
+   },
+   "GlossToTextResponse": {
+    "properties": {
+     "confirmed_glosses": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Confirmed Glosses",
+      "description": "echo of the confirmed input; never modified"
+     },
+     "text": {
+      "type": "string",
+      "title": "Text"
+     },
+     "target_language": {
+      "type": "string",
+      "enum": [
+       "en",
+       "ta"
+      ],
+      "title": "Target Language"
+     },
+     "method": {
+      "type": "string",
+      "enum": [
+       "llm",
+       "rule_based"
+      ],
+      "title": "Method"
+     },
+     "is_inferred": {
+      "type": "boolean",
+      "title": "Is Inferred",
+      "description": "true when wording beyond the literal glosses was inferred by the LLM"
+     },
+     "literal_text": {
+      "type": "string",
+      "title": "Literal Text",
+      "description": "deterministic gloss-by-gloss rendering, always available"
+     },
+     "llm_model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Llm Model"
+     },
+     "confidence": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "high",
+         "medium",
+         "low"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Confidence"
+     },
+     "notes": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Notes"
+     },
+     "warnings": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Warnings"
+     },
+     "latency_ms": {
+      "type": "number",
+      "title": "Latency Ms"
+     }
+    },
+    "type": "object",
+    "required": [
+     "confirmed_glosses",
+     "text",
+     "target_language",
+     "method",
+     "is_inferred",
+     "literal_text",
+     "latency_ms"
+    ],
+    "title": "GlossToTextResponse"
+   },
+   "GlossToken": {
+    "properties": {
+     "source_text": {
+      "type": "string",
+      "title": "Source Text"
+     },
+     "gloss": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Gloss"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "sign",
+       "fingerspell",
+       "text_fallback"
+      ],
+      "title": "Kind"
+     },
+     "matched_by": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "exact",
+         "synonym",
+         "lemma",
+         "phrase",
+         "llm"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Matched By"
+     },
+     "has_validated_asset": {
+      "type": "boolean",
+      "title": "Has Validated Asset",
+      "default": false
+     }
+    },
+    "type": "object",
+    "required": [
+     "source_text",
+     "kind"
+    ],
+    "title": "GlossToken"
+   },
+   "HTTPValidationError": {
+    "properties": {
+     "detail": {
+      "items": {
+       "$ref": "#/components/schemas/ValidationError"
+      },
+      "type": "array",
+      "title": "Detail"
+     }
+    },
+    "type": "object",
+    "title": "HTTPValidationError"
+   },
+   "HardwareInfo": {
+    "properties": {
+     "platform": {
+      "type": "string",
+      "title": "Platform"
+     },
+     "python": {
+      "type": "string",
+      "title": "Python"
+     },
+     "torch_installed": {
+      "type": "boolean",
+      "title": "Torch Installed"
+     },
+     "torch_version": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Torch Version"
+     },
+     "cuda_available": {
+      "type": "boolean",
+      "title": "Cuda Available"
+     },
+     "cuda_device": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cuda Device"
+     },
+     "onnxruntime_providers": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Onnxruntime Providers"
+     }
+    },
+    "type": "object",
+    "required": [
+     "platform",
+     "python",
+     "torch_installed",
+     "cuda_available",
+     "onnxruntime_providers"
+    ],
+    "title": "HardwareInfo"
+   },
+   "HealthResponse": {
+    "properties": {
+     "status": {
+      "type": "string",
+      "const": "ok",
+      "title": "Status",
+      "default": "ok"
+     },
+     "app": {
+      "type": "string",
+      "title": "App",
+      "default": "SIGNOVA"
+     },
+     "version": {
+      "type": "string",
+      "title": "Version"
+     },
+     "time": {
+      "type": "string",
+      "title": "Time"
+     }
+    },
+    "type": "object",
+    "required": [
+     "version",
+     "time"
+    ],
+    "title": "HealthResponse"
+   },
+   "KindReadiness": {
+    "properties": {
+     "ready": {
+      "type": "boolean",
+      "title": "Ready"
+     },
+     "trainable_labels": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Trainable Labels"
+     },
+     "reasons": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Reasons"
+     }
+    },
+    "type": "object",
+    "required": [
+     "ready",
+     "trainable_labels",
+     "reasons"
+    ],
+    "title": "KindReadiness"
+   },
+   "LabelStats": {
+    "properties": {
+     "static": {
+      "type": "integer",
+      "title": "Static"
+     },
+     "dynamic": {
+      "type": "integer",
+      "title": "Dynamic"
+     },
+     "total": {
+      "type": "integer",
+      "title": "Total"
+     },
+     "signers": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Signers"
+     }
+    },
+    "type": "object",
+    "required": [
+     "static",
+     "dynamic",
+     "total",
+     "signers"
+    ],
+    "title": "LabelStats"
+   },
+   "LandmarkFrameIn": {
+    "properties": {
+     "t": {
+      "type": "number",
+      "title": "T",
+      "description": "client timestamp in milliseconds"
+     },
+     "left_hand": {
+      "anyOf": [
+       {
+        "items": {
+         "items": {
+          "type": "number"
+         },
+         "type": "array"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Left Hand",
+      "description": "21 x [x,y,z]"
+     },
+     "right_hand": {
+      "anyOf": [
+       {
+        "items": {
+         "items": {
+          "type": "number"
+         },
+         "type": "array"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Right Hand",
+      "description": "21 x [x,y,z]"
+     },
+     "pose": {
+      "anyOf": [
+       {
+        "items": {
+         "items": {
+          "type": "number"
+         },
+         "type": "array"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Pose",
+      "description": "33 x [x,y,z,visibility]"
+     },
+     "face": {
+      "anyOf": [
+       {
+        "items": {
+         "items": {
+          "type": "number"
+         },
+         "type": "array"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Face",
+      "description": "478/468-point face mesh or the 17-point FACE_SUBSET, each [x,y,z]"
+     }
+    },
+    "type": "object",
+    "required": [
+     "t"
+    ],
+    "title": "LandmarkFrameIn",
+    "description": "One frame of MediaPipe landmarks (normalized image coordinates). Never image pixels.\n\nleft_hand / right_hand are the SIGNER'S anatomical hands. Missing parts are null."
+   },
+   "LanguageEvalRequest": {
+    "properties": {
+     "base_model": {
+      "type": "string",
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Base Model",
+      "description": "Ollama model tag of the base model"
+     },
+     "adapted_model": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 120
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Adapted Model",
+      "description": "Ollama model tag of the adapted model, if served locally"
+     },
+     "target_language": {
+      "type": "string",
+      "enum": [
+       "en",
+       "ta"
+      ],
+      "title": "Target Language",
+      "default": "en"
+     },
+     "max_examples": {
+      "type": "integer",
+      "maximum": 500.0,
+      "minimum": 1.0,
+      "title": "Max Examples",
+      "default": 50
+     }
+    },
+    "type": "object",
+    "required": [
+     "base_model"
+    ],
+    "title": "LanguageEvalRequest"
+   },
+   "LanguageExampleCreate": {
+    "properties": {
+     "gloss_sequence": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "maxItems": 64,
+      "minItems": 1,
+      "title": "Gloss Sequence"
+     },
+     "target_language": {
+      "type": "string",
+      "enum": [
+       "en",
+       "ta"
+      ],
+      "title": "Target Language",
+      "default": "en"
+     },
+     "text": {
+      "type": "string",
+      "maxLength": 1000,
+      "minLength": 1,
+      "title": "Text"
+     },
+     "split": {
+      "type": "string",
+      "enum": [
+       "train",
+       "heldout"
+      ],
+      "title": "Split",
+      "default": "train"
+     }
+    },
+    "type": "object",
+    "required": [
+     "gloss_sequence",
+     "text"
+    ],
+    "title": "LanguageExampleCreate"
+   },
+   "LatencyStats": {
+    "properties": {
+     "mean": {
+      "type": "number",
+      "title": "Mean"
+     },
+     "p50": {
+      "type": "number",
+      "title": "P50"
+     },
+     "p95": {
+      "type": "number",
+      "title": "P95"
+     },
+     "runs": {
+      "type": "integer",
+      "title": "Runs"
+     },
+     "provider": {
+      "type": "string",
+      "title": "Provider"
+     }
+    },
+    "type": "object",
+    "required": [
+     "mean",
+     "p50",
+     "p95",
+     "runs",
+     "provider"
+    ],
+    "title": "LatencyStats"
+   },
+   "ModelKindState": {
+    "properties": {
+     "kind": {
+      "type": "string",
+      "enum": [
+       "static",
+       "dynamic"
+      ],
+      "title": "Kind"
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "deployed",
+       "untrained",
+       "load_error"
+      ],
+      "title": "State"
+     },
+     "deployed": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ModelVersionOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "detail": {
+      "type": "string",
+      "title": "Detail",
+      "default": ""
+     },
+     "setup_steps": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Setup Steps"
+     }
+    },
+    "type": "object",
+    "required": [
+     "kind",
+     "state"
+    ],
+    "title": "ModelKindState"
+   },
+   "ModelMetricsSummary": {
+    "properties": {
+     "accuracy": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Accuracy"
+     },
+     "macro_f1": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Macro F1"
+     },
+     "macro_precision": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Macro Precision"
+     },
+     "macro_recall": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Macro Recall"
+     },
+     "signer_independent": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Signer Independent"
+     },
+     "test_samples": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Test Samples"
+     }
+    },
+    "type": "object",
+    "title": "ModelMetricsSummary"
+   },
+   "ModelVersionOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "static",
+       "dynamic"
+      ],
+      "title": "Kind"
+     },
+     "version": {
+      "type": "integer",
+      "title": "Version"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "candidate",
+       "deployed",
+       "archived",
+       "failed"
+      ],
+      "title": "Status"
+     },
+     "created_at": {
+      "type": "string",
+      "title": "Created At"
+     },
+     "dataset_version": {
+      "type": "string",
+      "title": "Dataset Version"
+     },
+     "labels": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Labels"
+     },
+     "feature_fingerprint": {
+      "type": "string",
+      "title": "Feature Fingerprint"
+     },
+     "onnx_size_bytes": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Onnx Size Bytes"
+     },
+     "latency_ms_mean": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Latency Ms Mean"
+     },
+     "temperature": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Temperature"
+     },
+     "metrics": {
+      "$ref": "#/components/schemas/ModelMetricsSummary"
+     },
+     "deployed_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Deployed At"
+     },
+     "notes": {
+      "type": "string",
+      "title": "Notes",
+      "default": ""
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "kind",
+     "version",
+     "status",
+     "created_at",
+     "dataset_version",
+     "labels",
+     "feature_fingerprint"
+    ],
+    "title": "ModelVersionOut"
+   },
+   "ModelsResponse": {
+    "properties": {
+     "static": {
+      "$ref": "#/components/schemas/ModelKindState"
+     },
+     "dynamic": {
+      "$ref": "#/components/schemas/ModelKindState"
+     },
+     "versions": {
+      "items": {
+       "$ref": "#/components/schemas/ModelVersionOut"
+      },
+      "type": "array",
+      "title": "Versions"
+     }
+    },
+    "type": "object",
+    "required": [
+     "static",
+     "dynamic",
+     "versions"
+    ],
+    "title": "ModelsResponse"
+   },
+   "OkResponse": {
+    "properties": {
+     "ok": {
+      "type": "boolean",
+      "title": "Ok",
+      "default": true
+     },
+     "message": {
+      "type": "string",
+      "title": "Message",
+      "default": ""
+     }
+    },
+    "type": "object",
+    "title": "OkResponse"
+   },
+   "PerClassMetric": {
+    "properties": {
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "precision": {
+      "type": "number",
+      "title": "Precision"
+     },
+     "recall": {
+      "type": "number",
+      "title": "Recall"
+     },
+     "f1": {
+      "type": "number",
+      "title": "F1"
+     },
+     "support": {
+      "type": "integer",
+      "title": "Support"
+     }
+    },
+    "type": "object",
+    "required": [
+     "label",
+     "precision",
+     "recall",
+     "f1",
+     "support"
+    ],
+    "title": "PerClassMetric"
+   },
+   "PlaybackItem": {
+    "properties": {
+     "index": {
+      "type": "integer",
+      "title": "Index"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "sign",
+       "fingerspell_letter",
+       "text_fallback"
+      ],
+      "title": "Kind"
+     },
+     "gloss": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Gloss"
+     },
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "source_text": {
+      "type": "string",
+      "title": "Source Text"
+     },
+     "asset_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Asset Id"
+     },
+     "asset_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Asset Url"
+     },
+     "asset_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Asset Type"
+     },
+     "duration_ms": {
+      "type": "integer",
+      "title": "Duration Ms"
+     },
+     "attribution": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Attribution"
+     },
+     "license": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "License"
+     },
+     "notice": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Notice",
+      "description": "user-facing warning, e.g. text fallback is not a sign"
+     }
+    },
+    "type": "object",
+    "required": [
+     "index",
+     "kind",
+     "label",
+     "source_text",
+     "duration_ms"
+    ],
+    "title": "PlaybackItem"
+   },
+   "PlaybackPlan": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/PlaybackItem"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "total_duration_ms": {
+      "type": "integer",
+      "title": "Total Duration Ms"
+     },
+     "has_fallbacks": {
+      "type": "boolean",
+      "title": "Has Fallbacks"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "total_duration_ms",
+     "has_fallbacks"
+    ],
+    "title": "PlaybackPlan"
+   },
+   "PredictRequest": {
+    "properties": {
+     "frames": {
+      "items": {
+       "$ref": "#/components/schemas/LandmarkFrameIn"
+      },
+      "type": "array",
+      "maxItems": 300,
+      "minItems": 1,
+      "title": "Frames"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "static",
+       "dynamic",
+       "auto"
+      ],
+      "title": "Kind",
+      "default": "auto"
+     },
+     "user_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 64
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "User Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "frames"
+    ],
+    "title": "PredictRequest"
+   },
+   "PredictionOut": {
+    "properties": {
+     "status": {
+      "type": "string",
+      "enum": [
+       "accepted",
+       "uncertain",
+       "unknown",
+       "no_hands",
+       "model_unavailable"
+      ],
+      "title": "Status"
+     },
+     "gloss": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Gloss"
+     },
+     "confidence": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Confidence",
+      "description": "temperature-calibrated probability of top class"
+     },
+     "margin": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Margin"
+     },
+     "alternatives": {
+      "items": {
+       "$ref": "#/components/schemas/Alternative"
+      },
+      "type": "array",
+      "title": "Alternatives"
+     },
+     "model_kind": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "static",
+         "dynamic"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model Kind"
+     },
+     "model_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model Id"
+     },
+     "reason": {
+      "type": "string",
+      "title": "Reason",
+      "default": ""
+     },
+     "latency_ms": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Latency Ms"
+     }
+    },
+    "type": "object",
+    "required": [
+     "status"
+    ],
+    "title": "PredictionOut"
+   },
+   "PrivacySummaryResponse": {
+    "properties": {
+     "stores_camera_frames": {
+      "type": "boolean",
+      "title": "Stores Camera Frames",
+      "default": false
+     },
+     "stores_audio": {
+      "type": "boolean",
+      "title": "Stores Audio",
+      "default": false
+     },
+     "data_locations": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "type": "object",
+      "title": "Data Locations"
+     },
+     "counts": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "type": "object",
+      "title": "Counts"
+     },
+     "external_services": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "type": "object",
+      "title": "External Services"
+     }
+    },
+    "type": "object",
+    "required": [
+     "data_locations",
+     "counts",
+     "external_services"
+    ],
+    "title": "PrivacySummaryResponse"
+   },
+   "ProviderCapability": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "supported": {
+      "type": "boolean",
+      "title": "Supported"
+     },
+     "sdk_method": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sdk Method"
+     },
+     "notes": {
+      "type": "string",
+      "title": "Notes",
+      "default": ""
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "supported"
+    ],
+    "title": "ProviderCapability"
+   },
+   "ReviewDecision": {
+    "properties": {
+     "decision": {
+      "type": "string",
+      "enum": [
+       "approve",
+       "reject"
+      ],
+      "title": "Decision"
+     },
+     "note": {
+      "type": "string",
+      "maxLength": 1000,
+      "title": "Note",
+      "default": ""
+     },
+     "label_override": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 40
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Label Override"
+     },
+     "signer_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 64,
+        "pattern": "^[A-Za-z0-9_.-]+$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Signer Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "decision"
+    ],
+    "title": "ReviewDecision"
+   },
+   "SampleCreateRequest": {
+    "properties": {
+     "label": {
+      "type": "string",
+      "maxLength": 40,
+      "minLength": 1,
+      "title": "Label"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "static",
+       "dynamic"
+      ],
+      "title": "Kind"
+     },
+     "signer_id": {
+      "type": "string",
+      "maxLength": 64,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9_.-]+$",
+      "title": "Signer Id"
+     },
+     "frames": {
+      "items": {
+       "$ref": "#/components/schemas/LandmarkFrameIn"
+      },
+      "type": "array",
+      "maxItems": 300,
+      "minItems": 3,
+      "title": "Frames"
+     },
+     "dominant_hand": {
+      "type": "string",
+      "enum": [
+       "right",
+       "left"
+      ],
+      "title": "Dominant Hand",
+      "default": "right"
+     },
+     "session_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 64
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Session Id"
+     },
+     "notes": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 500
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Notes"
+     }
+    },
+    "type": "object",
+    "required": [
+     "label",
+     "kind",
+     "signer_id",
+     "frames"
+    ],
+    "title": "SampleCreateRequest"
+   },
+   "SampleDetailResponse": {
+    "properties": {
+     "sample": {
+      "$ref": "#/components/schemas/SampleOut"
+     },
+     "frames": {
+      "items": {
+       "type": "object"
+      },
+      "type": "array",
+      "title": "Frames",
+      "description": "landmark frames for review/visualization"
+     }
+    },
+    "type": "object",
+    "required": [
+     "sample",
+     "frames"
+    ],
+    "title": "SampleDetailResponse"
+   },
+   "SampleListResponse": {
+    "properties": {
+     "samples": {
+      "items": {
+       "$ref": "#/components/schemas/SampleOut"
+      },
+      "type": "array",
+      "title": "Samples"
+     },
+     "total": {
+      "type": "integer",
+      "title": "Total"
+     }
+    },
+    "type": "object",
+    "required": [
+     "samples",
+     "total"
+    ],
+    "title": "SampleListResponse"
+   },
+   "SampleOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "static",
+       "dynamic"
+      ],
+      "title": "Kind"
+     },
+     "signer_id": {
+      "type": "string",
+      "title": "Signer Id"
+     },
+     "created_at": {
+      "type": "string",
+      "title": "Created At"
+     },
+     "n_frames": {
+      "type": "integer",
+      "title": "N Frames"
+     },
+     "hand_frames": {
+      "type": "integer",
+      "title": "Hand Frames"
+     },
+     "duration_ms": {
+      "type": "number",
+      "title": "Duration Ms"
+     },
+     "source": {
+      "type": "string",
+      "title": "Source"
+     },
+     "dominant_hand": {
+      "type": "string",
+      "title": "Dominant Hand"
+     },
+     "session_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Session Id"
+     },
+     "notes": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Notes"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "label",
+     "kind",
+     "signer_id",
+     "created_at",
+     "n_frames",
+     "hand_frames",
+     "duration_ms",
+     "source",
+     "dominant_hand"
+    ],
+    "title": "SampleOut"
+   },
+   "SignAssetListResponse": {
+    "properties": {
+     "assets": {
+      "items": {
+       "$ref": "#/components/schemas/SignAssetOut"
+      },
+      "type": "array",
+      "title": "Assets"
+     },
+     "total": {
+      "type": "integer",
+      "title": "Total"
+     },
+     "fingerspelling_available": {
+      "type": "boolean",
+      "title": "Fingerspelling Available"
+     }
+    },
+    "type": "object",
+    "required": [
+     "assets",
+     "total",
+     "fingerspelling_available"
+    ],
+    "title": "SignAssetListResponse"
+   },
+   "SignAssetOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "gloss": {
+      "type": "string",
+      "title": "Gloss"
+     },
+     "sign_language": {
+      "type": "string",
+      "title": "Sign Language"
+     },
+     "asset_type": {
+      "type": "string",
+      "title": "Asset Type"
+     },
+     "url": {
+      "type": "string",
+      "title": "Url"
+     },
+     "source": {
+      "type": "string",
+      "title": "Source"
+     },
+     "license": {
+      "type": "string",
+      "title": "License"
+     },
+     "attribution": {
+      "type": "string",
+      "title": "Attribution"
+     },
+     "duration_ms": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Duration Ms"
+     },
+     "validation_status": {
+      "type": "string",
+      "enum": [
+       "pending",
+       "validated",
+       "rejected"
+      ],
+      "title": "Validation Status"
+     },
+     "validated_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Validated By"
+     },
+     "validated_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Validated At"
+     },
+     "notes": {
+      "type": "string",
+      "title": "Notes",
+      "default": ""
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "gloss",
+     "sign_language",
+     "asset_type",
+     "url",
+     "source",
+     "license",
+     "attribution",
+     "validation_status"
+    ],
+    "title": "SignAssetOut"
+   },
+   "SynthesizeRequest": {
+    "properties": {
+     "text": {
+      "type": "string",
+      "maxLength": 1000,
+      "minLength": 1,
+      "title": "Text"
+     },
+     "language": {
+      "type": "string",
+      "enum": [
+       "en",
+       "ta"
+      ],
+      "title": "Language",
+      "default": "en"
+     }
+    },
+    "type": "object",
+    "required": [
+     "text"
+    ],
+    "title": "SynthesizeRequest"
+   },
+   "SystemStatusResponse": {
+    "properties": {
+     "app": {
+      "type": "string",
+      "title": "App",
+      "default": "SIGNOVA"
+     },
+     "version": {
+      "type": "string",
+      "title": "Version"
+     },
+     "env": {
+      "type": "string",
+      "title": "Env"
+     },
+     "hardware": {
+      "$ref": "#/components/schemas/HardwareInfo"
+     },
+     "components": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/ComponentStatus"
+      },
+      "type": "object",
+      "title": "Components"
+     },
+     "limitations": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Limitations"
+     }
+    },
+    "type": "object",
+    "required": [
+     "version",
+     "env",
+     "hardware",
+     "components",
+     "limitations"
+    ],
+    "title": "SystemStatusResponse"
+   },
+   "TextToGlossRequest": {
+    "properties": {
+     "text": {
+      "type": "string",
+      "maxLength": 500,
+      "minLength": 1,
+      "title": "Text"
+     },
+     "source_language": {
+      "type": "string",
+      "enum": [
+       "en",
+       "ta"
+      ],
+      "title": "Source Language",
+      "default": "en"
+     },
+     "use_llm": {
+      "type": "boolean",
+      "title": "Use Llm",
+      "default": false
+     }
+    },
+    "type": "object",
+    "required": [
+     "text"
+    ],
+    "title": "TextToGlossRequest"
+   },
+   "TextToGlossResponse": {
+    "properties": {
+     "text": {
+      "type": "string",
+      "title": "Text"
+     },
+     "source_language": {
+      "type": "string",
+      "enum": [
+       "en",
+       "ta"
+      ],
+      "title": "Source Language"
+     },
+     "method": {
+      "type": "string",
+      "enum": [
+       "rule_based",
+       "llm"
+      ],
+      "title": "Method"
+     },
+     "gloss_sequence": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Gloss Sequence"
+     },
+     "tokens": {
+      "items": {
+       "$ref": "#/components/schemas/GlossToken"
+      },
+      "type": "array",
+      "title": "Tokens"
+     },
+     "unsupported_words": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Unsupported Words"
+     },
+     "warnings": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Warnings"
+     },
+     "playback": {
+      "$ref": "#/components/schemas/PlaybackPlan"
+     },
+     "latency_ms": {
+      "type": "number",
+      "title": "Latency Ms"
+     }
+    },
+    "type": "object",
+    "required": [
+     "text",
+     "source_language",
+     "method",
+     "gloss_sequence",
+     "tokens",
+     "unsupported_words",
+     "playback",
+     "latency_ms"
+    ],
+    "title": "TextToGlossResponse"
+   },
+   "TrainingJobOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "static",
+       "dynamic"
+      ],
+      "title": "Kind"
+     },
+     "dataset_version": {
+      "type": "string",
+      "title": "Dataset Version"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "queued",
+       "running",
+       "succeeded",
+       "failed",
+       "cancelled"
+      ],
+      "title": "Status"
+     },
+     "params": {
+      "type": "object",
+      "title": "Params"
+     },
+     "created_at": {
+      "type": "string",
+      "title": "Created At"
+     },
+     "finished_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Finished At"
+     },
+     "model_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model Id"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "progress": {
+      "$ref": "#/components/schemas/TrainingProgress"
+     },
+     "log_tail": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Log Tail"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "kind",
+     "dataset_version",
+     "status",
+     "params",
+     "created_at"
+    ],
+    "title": "TrainingJobOut"
+   },
+   "TrainingProgress": {
+    "properties": {
+     "phase": {
+      "type": "string",
+      "title": "Phase",
+      "default": "queued"
+     },
+     "epoch": {
+      "type": "integer",
+      "title": "Epoch",
+      "default": 0
+     },
+     "epochs": {
+      "type": "integer",
+      "title": "Epochs",
+      "default": 0
+     },
+     "message": {
+      "type": "string",
+      "title": "Message",
+      "default": ""
+     },
+     "history": {
+      "items": {
+       "$ref": "#/components/schemas/EpochRecord"
+      },
+      "type": "array",
+      "title": "History"
+     },
+     "best_val_accuracy": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Best Val Accuracy"
+     }
+    },
+    "type": "object",
+    "title": "TrainingProgress"
+   },
+   "TrainingStartRequest": {
+    "properties": {
+     "kind": {
+      "type": "string",
+      "enum": [
+       "static",
+       "dynamic"
+      ],
+      "title": "Kind"
+     },
+     "dataset_version": {
+      "type": "string",
+      "pattern": "^(new|latest|v\\d{4})$",
+      "title": "Dataset Version",
+      "description": "'new' freezes a new dataset version from current samples; 'latest' or 'vNNNN' reuse one",
+      "default": "new"
+     },
+     "epochs": {
+      "type": "integer",
+      "maximum": 500.0,
+      "minimum": 1.0,
+      "title": "Epochs",
+      "default": 60
+     },
+     "seed": {
+      "type": "integer",
+      "maximum": 2147483647.0,
+      "minimum": 0.0,
+      "title": "Seed",
+      "default": 42
+     },
+     "learning_rate": {
+      "type": "number",
+      "maximum": 1.0,
+      "exclusiveMinimum": 0.0,
+      "title": "Learning Rate",
+      "default": 0.001
+     },
+     "batch_size": {
+      "type": "integer",
+      "maximum": 1024.0,
+      "minimum": 4.0,
+      "title": "Batch Size",
+      "default": 64
+     },
+     "augment": {
+      "type": "boolean",
+      "title": "Augment",
+      "default": true
+     },
+     "augment_copies": {
+      "type": "integer",
+      "maximum": 20.0,
+      "minimum": 0.0,
+      "title": "Augment Copies",
+      "default": 4
+     },
+     "min_samples_per_class": {
+      "type": "integer",
+      "maximum": 1000.0,
+      "minimum": 2.0,
+      "title": "Min Samples Per Class",
+      "default": 10
+     },
+     "device": {
+      "type": "string",
+      "enum": [
+       "cpu",
+       "cuda",
+       "auto"
+      ],
+      "title": "Device",
+      "default": "auto"
+     }
+    },
+    "type": "object",
+    "required": [
+     "kind"
+    ],
+    "title": "TrainingStartRequest"
+   },
+   "TrainingStatusResponse": {
+    "properties": {
+     "active": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/TrainingJobOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "recent": {
+      "items": {
+       "$ref": "#/components/schemas/TrainingJobOut"
+      },
+      "type": "array",
+      "title": "Recent"
+     }
+    },
+    "type": "object",
+    "required": [
+     "recent"
+    ],
+    "title": "TrainingStatusResponse"
+   },
+   "TranscriptSegment": {
+    "properties": {
+     "start": {
+      "type": "number",
+      "title": "Start"
+     },
+     "end": {
+      "type": "number",
+      "title": "End"
+     },
+     "text": {
+      "type": "string",
+      "title": "Text"
+     }
+    },
+    "type": "object",
+    "required": [
+     "start",
+     "end",
+     "text"
+    ],
+    "title": "TranscriptSegment"
+   },
+   "TranscriptionResponse": {
+    "properties": {
+     "text": {
+      "type": "string",
+      "title": "Text"
+     },
+     "language": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Language"
+     },
+     "language_probability": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Language Probability"
+     },
+     "duration_s": {
+      "type": "number",
+      "title": "Duration S"
+     },
+     "segments": {
+      "items": {
+       "$ref": "#/components/schemas/TranscriptSegment"
+      },
+      "type": "array",
+      "title": "Segments"
+     },
+     "model": {
+      "type": "string",
+      "title": "Model"
+     },
+     "device": {
+      "type": "string",
+      "title": "Device"
+     },
+     "warnings": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Warnings"
+     },
+     "latency_ms": {
+      "type": "number",
+      "title": "Latency Ms"
+     }
+    },
+    "type": "object",
+    "required": [
+     "text",
+     "duration_s",
+     "segments",
+     "model",
+     "device",
+     "latency_ms"
+    ],
+    "title": "TranscriptionResponse"
+   },
+   "UserProfileOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "display_name": {
+      "type": "string",
+      "title": "Display Name"
+     },
+     "dominant_hand": {
+      "type": "string",
+      "enum": [
+       "right",
+       "left"
+      ],
+      "title": "Dominant Hand"
+     },
+     "preferred_language": {
+      "type": "string",
+      "enum": [
+       "en",
+       "ta"
+      ],
+      "title": "Preferred Language"
+     },
+     "threshold_offset": {
+      "type": "number",
+      "title": "Threshold Offset"
+     },
+     "favorite_glosses": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Favorite Glosses"
+     },
+     "hidden_glosses": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Hidden Glosses"
+     },
+     "calibration": {
+      "anyOf": [
+       {
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Calibration"
+     },
+     "consent_store_corrections": {
+      "type": "boolean",
+      "title": "Consent Store Corrections"
+     },
+     "consent_training_samples": {
+      "type": "boolean",
+      "title": "Consent Training Samples"
+     },
+     "consent_adaptation_examples": {
+      "type": "boolean",
+      "title": "Consent Adaptation Examples"
+     },
+     "consent_external_upload": {
+      "type": "boolean",
+      "title": "Consent External Upload"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "display_name",
+     "dominant_hand",
+     "preferred_language",
+     "threshold_offset",
+     "favorite_glosses",
+     "hidden_glosses",
+     "consent_store_corrections",
+     "consent_training_samples",
+     "consent_adaptation_examples",
+     "consent_external_upload"
+    ],
+    "title": "UserProfileOut"
+   },
+   "UserProfileUpdate": {
+    "properties": {
+     "display_name": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 120
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Display Name"
+     },
+     "dominant_hand": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "right",
+         "left"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Dominant Hand"
+     },
+     "preferred_language": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "en",
+         "ta"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Preferred Language"
+     },
+     "threshold_offset": {
+      "anyOf": [
+       {
+        "type": "number",
+        "maximum": 0.2,
+        "minimum": -0.2
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Threshold Offset"
+     },
+     "favorite_glosses": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Favorite Glosses"
+     },
+     "hidden_glosses": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Hidden Glosses"
+     },
+     "consent_store_corrections": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Consent Store Corrections"
+     },
+     "consent_training_samples": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Consent Training Samples"
+     },
+     "consent_adaptation_examples": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Consent Adaptation Examples"
+     },
+     "consent_external_upload": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Consent External Upload"
+     }
+    },
+    "type": "object",
+    "title": "UserProfileUpdate"
+   },
+   "ValidateSignRequest": {
+    "properties": {
+     "status": {
+      "type": "string",
+      "enum": [
+       "validated",
+       "unvalidated",
+       "rejected"
+      ],
+      "title": "Status"
+     },
+     "validated_by": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 120
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Validated By"
+     },
+     "reference": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 500
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reference"
+     },
+     "notes": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 1000
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Notes"
+     },
+     "motion": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "static",
+         "dynamic"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Motion"
+     },
+     "hands": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "one",
+         "two"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Hands"
+     },
+     "uses_face": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Uses Face"
+     }
+    },
+    "type": "object",
+    "required": [
+     "status"
+    ],
+    "title": "ValidateSignRequest"
+   },
+   "ValidationError": {
+    "properties": {
+     "loc": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        }
+       ]
+      },
+      "type": "array",
+      "title": "Location"
+     },
+     "msg": {
+      "type": "string",
+      "title": "Message"
+     },
+     "type": {
+      "type": "string",
+      "title": "Error Type"
+     }
+    },
+    "type": "object",
+    "required": [
+     "loc",
+     "msg",
+     "type"
+    ],
+    "title": "ValidationError"
+   },
+   "ValidationRecordOut": {
+    "properties": {
+     "status": {
+      "type": "string",
+      "enum": [
+       "unvalidated",
+       "validated",
+       "rejected"
+      ],
+      "title": "Status"
+     },
+     "validated_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Validated By"
+     },
+     "reference": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reference"
+     },
+     "validated_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Validated At"
+     },
+     "notes": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Notes"
+     }
+    },
+    "type": "object",
+    "required": [
+     "status"
+    ],
+    "title": "ValidationRecordOut"
+   },
+   "VocabularyEntryOut": {
+    "properties": {
+     "gloss": {
+      "type": "string",
+      "title": "Gloss"
+     },
+     "english": {
+      "type": "string",
+      "title": "English"
+     },
+     "tamil": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tamil"
+     },
+     "english_synonyms": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "English Synonyms"
+     },
+     "tamil_synonyms": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Tamil Synonyms"
+     },
+     "category": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Category"
+     },
+     "motion": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "static",
+         "dynamic"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Motion"
+     },
+     "hands": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "one",
+         "two"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Hands"
+     },
+     "uses_face": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Uses Face"
+     },
+     "validation": {
+      "$ref": "#/components/schemas/ValidationRecordOut"
+     },
+     "usable": {
+      "type": "boolean",
+      "title": "Usable"
+     },
+     "sample_count": {
+      "type": "integer",
+      "title": "Sample Count",
+      "default": 0
+     },
+     "validated_asset_count": {
+      "type": "integer",
+      "title": "Validated Asset Count",
+      "default": 0
+     }
+    },
+    "type": "object",
+    "required": [
+     "gloss",
+     "english",
+     "english_synonyms",
+     "tamil_synonyms",
+     "validation",
+     "usable"
+    ],
+    "title": "VocabularyEntryOut"
+   },
+   "VocabularyResponse": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "sign_language": {
+      "type": "string",
+      "title": "Sign Language"
+     },
+     "version": {
+      "type": "integer",
+      "title": "Version"
+     },
+     "notice": {
+      "type": "string",
+      "title": "Notice"
+     },
+     "strict_mode": {
+      "type": "boolean",
+      "title": "Strict Mode"
+     },
+     "summary": {
+      "type": "object",
+      "title": "Summary"
+     },
+     "entries": {
+      "items": {
+       "$ref": "#/components/schemas/VocabularyEntryOut"
+      },
+      "type": "array",
+      "title": "Entries"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "sign_language",
+     "version",
+     "notice",
+     "strict_mode",
+     "summary",
+     "entries"
+    ],
+    "title": "VocabularyResponse"
+   }
+  }
+ }
+}

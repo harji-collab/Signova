@@ -1,0 +1,4 @@
+{
+  "notice": "List ONLY sign assets you recorded yourself or are licensed to use. Paths are relative to assets/signs/. Set validation_status to 'validated' (with validated_by) only after a qualified ISL signer has checked the sign. Fingerspelling letters use glosses FS_A..FS_Z.",
+  "assets": []
+}

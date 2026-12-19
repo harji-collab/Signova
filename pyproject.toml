@@ -1,0 +1,15 @@
+[project]
+name = "signova"
+version = "0.1.0"
+description = "Offline-first two-way Indian Sign Language communication platform"
+requires-python = ">=3.10,<3.11"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["backend/tests"]
+addopts = "-q"
+filterwarnings = ["ignore::DeprecationWarning", "ignore::UserWarning"]
+markers = [
+  "slow: trains small models end-to-end (seconds to a minute on CPU)",
+  "network: needs internet (model downloads)",
+]

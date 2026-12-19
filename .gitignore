@@ -1,0 +1,51 @@
+# ---- Python / virtual environments ----
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+
+# ---- Node / frontend ----
+node_modules/
+frontend/dist/
+frontend/public/mediapipe/
+*.tsbuildinfo
+
+# ---- Secrets / local configuration ----
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# ---- Private / biometric data (landmark datasets, DB, user uploads) ----
+data/
+ml/datasets/local/
+ml/datasets/exports/
+integrations/adaption/exports/
+assets/signs/uploads/
+
+# ---- Generated / large model artifacts ----
+ml/models/runs/
+ml/models/registry.json
+*.onnx
+*.pt
+*.pth
+*.ckpt
+*.task
+*.gguf
+*.bin
+*.safetensors
+
+# ---- OS / editor ----
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+*.log
