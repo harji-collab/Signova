@@ -3,13 +3,26 @@
 import { media } from "./media";
 import type { LanguageCode } from "./types";
 
-export function speak(text: string, lang: LanguageCode = "en", rate = 1): boolean {
+export function listSpeechVoices(): SpeechSynthesisVoice[] {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) return [];
+  return window.speechSynthesis.getVoices();
+}
+
+export function speak(
+  text: string,
+  lang: LanguageCode = "en",
+  rate = 1,
+  voiceUri?: string,
+): boolean {
   if (!("speechSynthesis" in window) || !text.trim()) return false;
   window.speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
   u.lang = lang === "ta" ? "ta-IN" : "en-IN";
   u.rate = rate;
-  const voice = window.speechSynthesis.getVoices().find((v) => v.lang.toLowerCase().startsWith(lang));
+  const voices = window.speechSynthesis.getVoices();
+  const voice =
+    (voiceUri ? voices.find((v) => v.voiceURI === voiceUri) : undefined) ??
+    voices.find((v) => v.lang.toLowerCase().startsWith(lang));
   if (voice) u.voice = voice;
   window.speechSynthesis.speak(u);
   return true;
@@ -21,17 +34,31 @@ export function stopSpeaking() {
 
 export class AudioRecorder {
   private rec: MediaRecorder | null = null;
+  private stream: MediaStream | null = null;
   private chunks: Blob[] = [];
   private timer: number | undefined;
 
-  async start(maxMs = 30_000): Promise<void> {
-    const stream = await media.acquireMicrophone();
-    const mime = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg"].find((m) => MediaRecorder.isTypeSupported(m));
+  async start(maxMs = 30_000, deviceId?: string): Promise<MediaStream> {
+    const stream = await media.acquireMicrophone(deviceId);
+    this.stream = stream;
+    const mime = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg"].find((m) =>
+      MediaRecorder.isTypeSupported(m),
+    );
     this.chunks = [];
     this.rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
-    this.rec.ondataavailable = (e) => e.data.size && this.chunks.push(e.data);
+    this.rec.ondataavailable = (e) => {
+      if (e.data.size) this.chunks.push(e.data);
+    };
     this.rec.start();
-    this.timer = window.setTimeout(() => this.rec?.state === "recording" && this.rec.stop(), maxMs);
+    this.timer = window.setTimeout(
+      () => this.rec?.state === "recording" && this.rec.stop(),
+      maxMs,
+    );
+    return stream;
+  }
+
+  get activeStream(): MediaStream | null {
+    return this.stream;
   }
 
   /** Stops recording, releases the microphone and returns the recorded clip. */
@@ -42,10 +69,12 @@ export class AudioRecorder {
       if (!rec) return reject(new Error("not recording"));
       rec.onstop = () => {
         media.releaseMicrophone();
+        this.stream = null;
         this.rec = null;
         resolve(new Blob(this.chunks, { type: rec.mimeType || "audio/webm" }));
       };
-      if (rec.state === "recording") rec.stop(); else rec.onstop?.(new Event("stop"));
+      if (rec.state === "recording") rec.stop();
+      else rec.onstop?.(new Event("stop"));
     });
   }
 
@@ -53,6 +82,7 @@ export class AudioRecorder {
     window.clearTimeout(this.timer);
     if (this.rec?.state === "recording") this.rec.stop();
     this.rec = null;
+    this.stream = null;
     media.releaseMicrophone();
   }
 }

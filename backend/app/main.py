@@ -8,7 +8,7 @@ from __future__ import annotations
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
@@ -47,6 +47,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     install_error_handlers(app)
     for r in (system.router, recognition.router, datasets.router, language.router, feedback.router, ws.router):
         app.include_router(r)
+
+    # The backend is API-only; give people who open it in a browser a pointer instead of a bare 404.
+    @app.get("/", include_in_schema=False)
+    def root() -> dict:
+        return {
+            "app": "SIGNOVA API",
+            "version": APP_VERSION,
+            "status": "ok",
+            "message": "This is the backend API. Open the SIGNOVA app (frontend, default http://127.0.0.1:5173) "
+                       "to use it.",
+            "links": {"api_docs": "/docs", "health": "/api/health", "system_status": "/api/system/status"},
+        }
+
+    @app.get("/favicon.ico", include_in_schema=False)
+    def favicon() -> Response:
+        return Response(status_code=204)
     settings.assets_dir.mkdir(parents=True, exist_ok=True)
     app.mount("/media/signs", StaticFiles(directory=str(settings.assets_dir)), name="sign-media")
     return app

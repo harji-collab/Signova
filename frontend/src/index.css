@@ -2,5 +2,73 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Minimal scaffold styling; the production UI is implemented separately. */
-.btn { @apply rounded border border-slate-400 bg-white px-2 py-1 text-sm hover:bg-slate-100 disabled:opacity-50; }
+:root {
+  color-scheme: dark;
+  --bg-canvas: #080B10;
+  --bg-surface: #10151D;
+  --bg-elevated: #171E29;
+  --accent-primary: #438CFF;
+  --accent-secondary: #63E6BE;
+  --text-primary: #F4F7FB;
+  --text-muted: #8A97A8;
+  --status-error: #FF626E;
+  --status-warning: #F6C76A;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: "Space Grotesk", Inter, ui-sans-serif, system-ui, sans-serif;
+    letter-spacing: -0.02em;
+  }
+
+  /* High-contrast accessible focus ring */
+  :focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
+  }
+}
+
+/* Restrained cyber-brutalist grid texture for viewport frames */
+.bg-telemetry-grid {
+  background-image:
+    linear-gradient(to right, rgba(244, 247, 251, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(244, 247, 251, 0.03) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+/* Custom sleek scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #080B10;
+}
+::-webkit-scrollbar-thumb {
+  background: #232D3D;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #334259;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

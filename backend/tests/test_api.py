@@ -277,3 +277,12 @@ def test_speech_rejects_invalid_audio(client):
 @pytest.fixture
 def anyio_backend():
     return "asyncio"
+
+
+def test_root_points_to_docs_instead_of_404(client):
+    r = client.get("/")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["status"] == "ok" and body["links"]["api_docs"] == "/docs"
+    assert client.get("/favicon.ico").status_code == 204
+    assert "/" not in client.get("/openapi.json").json()["paths"]  # not part of the API contract

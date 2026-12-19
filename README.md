@@ -78,6 +78,7 @@ scripts/            setup, launch, test, asset download, OpenAPI export
 ```powershell
 scripts\run_tests.ps1          # fast suite
 scripts\run_tests.ps1 -Slow    # also trains small models end-to-end on synthetic TEST fixtures
+scripts\run_tests.ps1 -All     # also downloads Whisper once and transcribes real (synthesized) speech
 ```
 
 ## Documentation

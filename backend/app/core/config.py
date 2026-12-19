@@ -70,6 +70,7 @@ class Settings(BaseSettings):
     whisper_compute_type: str = "int8"       # int8 on CPU; float16 on CUDA
     whisper_beam_size: int = 1
     whisper_vad: bool = True
+    whisper_cache_dir: Path | None = None   # default: <data_dir>/whisper
     speech_languages: list[str] = Field(default_factory=lambda: ["en", "ta"])
     max_audio_bytes: int = 10_000_000
     max_audio_seconds: float = 60.0

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 import threading
+import time
 from typing import Any
 
 from ml.models.classifier import OnnxGestureClassifier
@@ -36,9 +37,27 @@ class ModelService:
         self._lock = threading.Lock()
         self._loaded: dict[str, OnnxGestureClassifier | None] = {"static": None, "dynamic": None}
         self._errors: dict[str, str] = {}
+        self._registry_mtime: float | None = None
+        self._last_check = 0.0
+
+    def _registry_stamp(self) -> float | None:
+        try:
+            return self.registry.path.stat().st_mtime
+        except OSError:
+            return None
+
+    def _maybe_reload(self) -> None:
+        """Pick up deploy/rollback done outside this process (e.g. the evaluate CLI). Throttled stat()."""
+        now = time.monotonic()
+        if now - self._last_check < 1.0:
+            return
+        self._last_check = now
+        if self._registry_stamp() != self._registry_mtime:
+            self.reload()
 
     def reload(self) -> None:
         with self._lock:
+            self._registry_mtime = self._registry_stamp()
             for kind in ("static", "dynamic"):
                 self._errors.pop(kind, None)
                 entry = self.registry.deployed(kind)  # type: ignore[arg-type]
@@ -57,9 +76,11 @@ class ModelService:
                     self._errors[kind] = f"{type(exc).__name__}: {exc}"
 
     def get(self, kind: str) -> OnnxGestureClassifier | None:
+        self._maybe_reload()
         return self._loaded.get(kind)
 
     def info(self) -> dict[str, Any]:
+        self._maybe_reload()
         out = {}
         for kind in ("static", "dynamic"):
             clf = self._loaded.get(kind)
@@ -72,6 +93,7 @@ class ModelService:
         return out
 
     def kind_state(self, kind: str) -> dict[str, Any]:
+        self._maybe_reload()
         entry = self.registry.deployed(kind)  # type: ignore[arg-type]
         if kind in self._errors:
             return {"kind": kind, "state": "load_error", "deployed": entry, "detail": self._errors[kind],

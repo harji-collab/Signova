@@ -90,7 +90,7 @@ class Services:
         self.speech = SpeechService(
             settings.whisper_model, settings.whisper_device, settings.whisper_compute_type,
             settings.whisper_beam_size, settings.whisper_vad, settings.speech_languages,
-            settings.max_audio_bytes, settings.max_audio_seconds, settings.data_dir / "whisper",
+            settings.max_audio_bytes, settings.max_audio_seconds, settings.whisper_cache_dir or (settings.data_dir / "whisper"),
             settings.tts_backend,
         )
         self.training = TrainingService(self.db, settings, self.datasets, self.vocabulary, self.registry)
@@ -218,7 +218,7 @@ class Services:
                 "feedback_landmarks": str(self.settings.data_dir / "feedback"),
                 "models": str(self.settings.models_dir / "runs"),
                 "adaptation_exports": str(self.settings.data_dir / "adaption_exports"),
-                "speech_model_cache": str(self.settings.data_dir / "whisper"),
+                "speech_model_cache": str(self.settings.whisper_cache_dir or (self.settings.data_dir / "whisper")),
             },
             "counts": counts,
             "external_services": {
