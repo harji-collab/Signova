@@ -29,6 +29,9 @@ ml/datasets/local/
 ml/datasets/exports/
 integrations/adaption/exports/
 assets/signs/uploads/
+# ISLRTC dictionary videos: GODL-India licensed for local use; do not redistribute without ISLRTC/DEPwD permission
+assets/signs/islrtc/
+assets/signs/manifest.local.json
 
 # ---- Generated / large model artifacts ----
 ml/models/runs/

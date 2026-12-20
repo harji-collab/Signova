@@ -87,6 +87,10 @@ class VocabularyEntry(BaseModel):
     )
     hands: Optional[Literal["one", "two"]] = None
     uses_face: Optional[bool] = None
+    speech: Optional[str] = Field(
+        default=None, max_length=120,
+        description="Exact English sentence spoken when this sign is recognised in Sign to Voice "
+                    "(only for validated signs; None = never spoken automatically)")
     validation: ValidationRecord = Field(default_factory=ValidationRecord)
 
     @field_validator("gloss")
@@ -153,6 +157,13 @@ class Vocabulary:
         if e is None or e.validation.status == "rejected":
             return False
         return e.is_validated or not self.strict
+
+    def speech_for(self, gloss: str) -> str | None:
+        """Exact speech output of a usable sign, or None (not usable / nothing to speak)."""
+        if gloss == NONE_LABEL or not self.is_usable(gloss):
+            return None
+        e = self.get(gloss)
+        return (e.speech or None) if e else None
 
     def usable_entries(self) -> list[VocabularyEntry]:
         return [e for e in self.entries() if self.is_usable(e.gloss)]

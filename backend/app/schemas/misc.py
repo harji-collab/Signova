@@ -51,6 +51,7 @@ class VocabularyEntryOut(APIModel):
     motion: Optional[Literal["static", "dynamic"]] = None
     hands: Optional[Literal["one", "two"]] = None
     uses_face: Optional[bool] = None
+    speech: Optional[str] = None
     validation: ValidationRecordOut
     usable: bool
     sample_count: int = 0
@@ -84,6 +85,8 @@ class AddSignRequest(APIModel):
     english_synonyms: list[str] = Field(default_factory=list)
     tamil_synonyms: list[str] = Field(default_factory=list)
     category: Optional[str] = None
+    speech: Optional[str] = Field(default=None, max_length=120,
+                                  description="Exact English speech output once the sign is validated")
 
 
 # ---- sign assets --------------------------------------------------------------------------

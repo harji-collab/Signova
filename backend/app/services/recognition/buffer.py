@@ -16,7 +16,7 @@ MAX_HISTORY = 50
 class Token:
     id: str
     gloss: str
-    source: str  # recognized | confirmed | corrected | typed
+    source: str  # recognized | confirmed | corrected | typed | auto (word break after lowered hands)
     confidence: Optional[float]
     created_at: float
 

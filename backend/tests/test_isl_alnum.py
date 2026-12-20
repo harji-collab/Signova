@@ -217,7 +217,7 @@ def test_websocket_space_configure_and_aspect(client):
         assert ws.receive_json()["type"] == "session"
         ws.receive_json()  # MODEL_UNTRAINED notice
         ws.send_json({"type": "configure", "camera_aspect": 1.3333})
-        assert ws.receive_json() == {"type": "configured", "camera_aspect": 1.3333}
+        assert ws.receive_json() == {"type": "configured", "camera_aspect": 1.3333, "auto_speak": False}
         ws.send_json({"type": "configure", "camera_aspect": 99})
         assert ws.receive_json()["code"] == "INVALID_REQUEST"
         ws.send_json({"type": "buffer", "op": "space"})
@@ -225,6 +225,17 @@ def test_websocket_space_configure_and_aspect(client):
     with pytest.raises(Exception):
         with client.websocket_connect("/ws/recognition?aspect=abc") as ws:
             ws.receive_json()
+
+
+def test_websocket_auto_speech_is_opt_in_per_session(client):
+    with client.websocket_connect("/ws/recognition?speak=1") as ws:
+        first = ws.receive_json()
+        assert first["type"] == "session" and first["auto_speak"] is True
+        ws.receive_json()  # MODEL_UNTRAINED notice
+        ws.send_json({"type": "configure", "auto_speak": False})
+        assert ws.receive_json()["auto_speak"] is False
+    with client.websocket_connect("/ws/recognition") as ws:
+        assert ws.receive_json()["auto_speak"] is False  # older clients never receive speak messages
 
 
 # ---- registry: image models are comparison-only ------------------------------------------------------

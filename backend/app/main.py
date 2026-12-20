@@ -12,7 +12,7 @@ from fastapi import FastAPI, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from .api import datasets, feedback, language, recognition, system, ws
+from .api import datasets, feedback, image_datasets, language, recognition, system, ws
 from .core.config import Settings, get_settings
 from .core.errors import install_error_handlers
 from .services.container import APP_VERSION, Services
@@ -45,7 +45,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_headers=["*"],
     )
     install_error_handlers(app)
-    for r in (system.router, recognition.router, datasets.router, language.router, feedback.router, ws.router):
+    for r in (system.router, recognition.router, datasets.router, image_datasets.router, language.router,
+              feedback.router, ws.router):
         app.include_router(r)
 
     # The backend is API-only; give people who open it in a browser a pointer instead of a bare 404.

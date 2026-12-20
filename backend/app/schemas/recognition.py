@@ -60,6 +60,8 @@ class ModelVersionOut(APIModel):
     metrics: ModelMetricsSummary = Field(default_factory=ModelMetricsSummary)
     deployed_at: Optional[str] = None
     notes: str = ""
+    source: Optional[Literal["samples", "images"]] = None
+    image_dataset: Optional[str] = None
 
 
 class ModelKindState(APIModel):

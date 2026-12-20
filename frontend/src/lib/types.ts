@@ -80,6 +80,8 @@ export interface VocabularyEntry {
   motion: "static" | "dynamic" | null;
   hands: "one" | "two" | null;
   uses_face: boolean | null;
+  /** Exact English sentence spoken when this sign is recognised (null = never spoken automatically). */
+  speech?: string | null;
   validation: ValidationRecord;
   usable: boolean;
   sample_count: number;
@@ -110,6 +112,7 @@ export interface AddSignRequest {
   english_synonyms?: string[];
   tamil_synonyms?: string[];
   category?: string | null;
+  speech?: string | null;
 }
 
 export interface ValidateSignRequest {
@@ -171,6 +174,8 @@ export interface ModelVersion {
   };
   deployed_at: string | null;
   notes: string;
+  source?: "samples" | "images" | null;
+  image_dataset?: string | null;
 }
 
 export interface ModelKindState {
@@ -191,7 +196,8 @@ export interface ModelsResponse {
 export interface BufferToken {
   id: string;
   gloss: string;
-  source: "recognized" | "confirmed" | "corrected" | "typed";
+  /** "auto": word break added when the hands were lowered after a fingerspelled word. */
+  source: "recognized" | "confirmed" | "corrected" | "typed" | "auto";
   confidence: number | null;
   created_at: number;
 }
@@ -230,6 +236,7 @@ export type ServerMessage =
       models: TrackingStatus["models"];
       buffer: BufferSnapshot;
       candidates: Candidate[];
+      auto_speak?: boolean;
     }
   | { type: "status"; status: TrackingStatus }
   | { type: "prediction"; prediction: Prediction; token_id?: string; candidate?: Candidate }
@@ -239,18 +246,29 @@ export type ServerMessage =
   | { type: "notice"; code: string; message: string }
   | { type: "error"; code: string; message: string }
   | { type: "pong"; t: number | null }
-  | { type: "closing"; code: number; reason: string };
+  | { type: "closing"; code: number; reason: string }
+  | { type: "configured"; camera_aspect: number; auto_speak: boolean }
+  /** Automatic speech (sessions opened with ?speak=1): play once per utterance_id. */
+  | {
+      type: "speak";
+      utterance_id: string;
+      text: string;
+      gloss: string | null;
+      token_ids: string[];
+      language: LanguageCode;
+    };
 
 export type ClientMessage =
   | { type: "frame"; frame: LandmarkFrame }
   | { type: "confirm"; candidate_id: string; gloss?: string }
   | { type: "dismiss"; candidate_id: string }
-  | { type: "buffer"; op: "undo" | "clear" }
+  | { type: "buffer"; op: "undo" | "clear" | "space" }
   | { type: "buffer"; op: "delete"; token_id: string }
   | { type: "buffer"; op: "replace"; token_id: string; gloss: string }
   | { type: "buffer"; op: "insert"; index: number; gloss: string }
   | { type: "buffer"; op: "append"; gloss: string }
   | { type: "reset" }
+  | { type: "configure"; camera_aspect?: number; auto_speak?: boolean }
   | { type: "get_state" }
   | { type: "ping"; t?: number };
 
@@ -318,8 +336,13 @@ export interface DatasetVersion {
 
 export interface TrainingStartRequest {
   kind: ModelKind;
+  /** "images" trains the static MLP on an imported image dataset (see ImageDataset). */
+  source?: "samples" | "images";
+  image_dataset?: string;
   dataset_version?: string;
   epochs?: number;
+  /** early stopping: epochs without validation-loss improvement */
+  patience?: number;
   seed?: number;
   learning_rate?: number;
   batch_size?: number;
@@ -335,6 +358,11 @@ export interface EpochRecord {
   val_loss: number | null;
   train_accuracy: number | null;
   val_accuracy: number | null;
+  val_macro_precision?: number | null;
+  val_macro_recall?: number | null;
+  val_macro_f1?: number | null;
+  /** share of real one-hand detections of two-handed signs rejected as _NONE (validation) */
+  val_none_recall?: number | null;
 }
 
 export interface TrainingJob {
@@ -386,6 +414,131 @@ export interface EvaluationMetrics {
   latency_ms: { mean: number; p50: number; p95: number; runs: number; provider: string };
   comparison: EvaluationComparison | null;
   warnings: string[];
+  training_history?: EpochRecord[];
+  training_seconds?: number | null;
+  /** accept / uncertain / reject rates of the live decision rule (+ unknown-sign gate) on test data */
+  live_decision_rule?: {
+    with_ood_gate?: SelectiveReport;
+    without_ood_gate?: SelectiveReport;
+    rule?: Record<string, number>;
+  } | null;
+  /** other-source images, external_dev half only (the sealed half is never evaluated during training) */
+  external_domain_shift?: ExternalDomainShift | null;
+  /** real test images showing only one hand of a two-handed sign: should be rejected */
+  incomplete_two_hand_detections?: (Partial<SelectiveReport> & { samples: number }) | null;
+  /** accuracy / unknown-sign-gate acceptance on mirrored or re-viewed test landmarks */
+  robustness?: Record<string, { accuracy: number | null; gate_accepts: number | null } | string | number> | null;
+  /** signer-independent check on recorded Training Studio samples */
+  recorded_signers?: {
+    sign_samples: number;
+    none_samples: number;
+    overall?: SelectiveReport & { top1_accuracy?: number | null };
+    none_accepted_as_sign_rate?: number | null;
+    note?: string;
+  } | null;
+  unknown_sign_rejection?: Record<string, unknown> | null;
+  augmentation?: Record<string, unknown> | null;
+  excluded_classes?: string[];
+}
+
+export interface ExternalDomainShift {
+  images: number;
+  subset?: string;
+  hands_detected?: number;
+  accuracy_on_detected?: number | null;
+  end_to_end_accuracy?: number | null;
+  live_decision_rule?: SelectiveReport;
+  possible_convention_conflicts?: { external_class: string; predicted_as: string; share: number }[];
+  sealed_half?: { images: number; evaluated: boolean; how: string };
+}
+
+export interface SelectiveReport {
+  samples: number;
+  accepted_rate: number | null;
+  accepted_precision: number | null;
+  uncertain_rate: number | null;
+  rejected_rate: number | null;
+  wrong_and_accepted_rate: number | null;
+}
+
+// ---------- imported image datasets (/api/datasets/images) ----------
+export interface ImageImportRequest {
+  root_path: string;
+  name?: string;
+  mapping?: Record<string, string>;
+  add_missing_signs?: boolean;
+  min_detection_confidence?: number;
+  upscale_to?: number;
+  split_strategy?: "auto" | "signer" | "sequence" | "group";
+  seed?: number;
+  workers?: number;
+}
+
+export interface ImageClass {
+  folder: string;
+  gloss: string | null;
+  english: string | null;
+  mapping_source: string | null;
+  usable: boolean;
+  added_to_dictionary: boolean;
+  reason: string;
+  images: number;
+  signer_dirs: string[];
+  accepted_images: number | null;
+  hands_detected: number | null;
+  no_hand: number | null;
+  incomplete: number | null;
+  complete: number | null;
+  two_hand_rate: number | null;
+  hands: "one" | "two" | null;
+  signers: string[];
+  split: Record<string, number>;
+}
+
+export interface ImageDataset {
+  id: string;
+  name: string;
+  root: string;
+  status: "running" | "succeeded" | "failed" | "cancelled" | "interrupted";
+  created_at: string;
+  finished_at: string | null;
+  progress: { phase: string; message: string; done: number; total: number; percent: number | null };
+  settings: Record<string, unknown>;
+  classes: ImageClass[];
+  unmapped_folders: string[];
+  totals: Record<string, number>;
+  split: {
+    strategy?: string;
+    method?: string;
+    signer_independent?: boolean;
+    counts?: Record<string, number>;
+    leakage_check?: {
+      definition?: string;
+      test_near_duplicate_of_train_fraction?: number;
+      random_split_baseline_fraction?: number;
+      note?: string;
+    };
+    fallback_reasons?: string[];
+  } | null;
+  warnings: string[];
+  readiness: KindReadiness;
+  error: string | null;
+  log_tail: string[];
+}
+
+export interface RejectedImage {
+  path: string;
+  folder: string;
+  gloss: string;
+  category: string;
+  severity: "rejected" | "flagged";
+  reason: string;
+}
+
+export interface RejectedImagesResponse {
+  items: RejectedImage[];
+  total: number;
+  by_category: Record<string, number>;
 }
 
 // ---------- translation / playback ----------

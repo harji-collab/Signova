@@ -24,6 +24,7 @@ from ..db.models import AdaptationJob, FeedbackItem, LanguageExample, SignAsset,
 from .adaptation import AdaptationService
 from .assets import AssetService
 from .feedback import FeedbackService
+from .image_datasets import ImageDatasetService
 from .language import LanguageService
 from .models import ModelService
 from .recognition.engine import EngineConfig
@@ -93,7 +94,9 @@ class Services:
             settings.max_audio_bytes, settings.max_audio_seconds, settings.whisper_cache_dir or (settings.data_dir / "whisper"),
             settings.tts_backend,
         )
-        self.training = TrainingService(self.db, settings, self.datasets, self.vocabulary, self.registry)
+        self.image_datasets = ImageDatasetService(settings, self.vocabulary)
+        self.training = TrainingService(self.db, settings, self.datasets, self.vocabulary, self.registry,
+                                        self.image_datasets)
         self.feedback = FeedbackService(self.db, self.datasets, self.vocabulary, settings.data_dir / "feedback")
         self.adaption_provider = AdaptionProvider(settings.adaption_enabled, settings.adaption_api_key,
                                                   settings.adaption_base_url, settings.adaption_timeout_s)
@@ -111,6 +114,7 @@ class Services:
 
     def shutdown(self) -> None:
         self.training.shutdown()
+        self.image_datasets.shutdown()
 
     # ---- status ---------------------------------------------------------------------------------
     async def system_status(self) -> dict:
@@ -203,6 +207,7 @@ class Services:
         with self.db.session() as s:
             counts = {
                 "landmark_samples": len(self.datasets.list_samples()),
+                "image_datasets": len(self.image_datasets.list()),
                 "feedback_items": int(s.scalar(select(func.count()).select_from(FeedbackItem)) or 0),
                 "language_examples": int(s.scalar(select(func.count()).select_from(LanguageExample)) or 0),
                 "user_profiles": int(s.scalar(select(func.count()).select_from(UserProfile)) or 0),
@@ -214,6 +219,8 @@ class Services:
             "stores_audio": False,
             "data_locations": {
                 "landmark_dataset": str(self.settings.dataset_dir),
+                "image_dataset_landmarks": str(self.image_datasets.root) + " (landmarks + reports only; "
+                                                                           "source images are never copied)",
                 "database": self.settings.resolved_database_url,
                 "feedback_landmarks": str(self.settings.data_dir / "feedback"),
                 "models": str(self.settings.models_dir / "runs"),
@@ -234,6 +241,8 @@ class Services:
         deleted: dict[str, int] = {}
         if scope in ("all", "samples"):
             deleted["landmark_samples"] = self.datasets.delete_all(signer_id=user_id)
+            if user_id is None:
+                deleted["image_datasets"] = self.image_datasets.delete_all()
             if scope == "all" and user_id is None and self.datasets.versions_dir.exists():
                 n = 0
                 for p in self.datasets.versions_dir.glob("v*.json"):

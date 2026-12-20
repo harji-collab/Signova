@@ -1107,6 +1107,314 @@
     }
    }
   },
+  "/api/datasets/images/import": {
+   "post": {
+    "tags": [
+     "image datasets"
+    ],
+    "summary": "Import a folder-per-sign image dataset (landmarks only; images are not copied)",
+    "operationId": "start_import_api_datasets_images_import_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ImageImportRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ImageDatasetOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/datasets/images": {
+   "get": {
+    "tags": [
+     "image datasets"
+    ],
+    "summary": "Imported image datasets, newest first",
+    "operationId": "list_image_datasets_api_datasets_images_get",
+    "parameters": [
+     {
+      "name": "min_samples_per_class",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 1000,
+       "minimum": 2,
+       "default": 10,
+       "title": "Min Samples Per Class"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/ImageDatasetOut"
+         },
+         "title": "Response List Image Datasets Api Datasets Images Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/datasets/images/{dataset_id}": {
+   "get": {
+    "tags": [
+     "image datasets"
+    ],
+    "summary": "Import progress, per-sign report, split and training readiness",
+    "operationId": "get_image_dataset_api_datasets_images__dataset_id__get",
+    "parameters": [
+     {
+      "name": "dataset_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Dataset Id"
+      }
+     },
+     {
+      "name": "min_samples_per_class",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 1000,
+       "minimum": 2,
+       "default": 10,
+       "title": "Min Samples Per Class"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ImageDatasetOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "image datasets"
+    ],
+    "summary": "Delete the derived landmarks/report (the source image folder is never touched)",
+    "operationId": "delete_image_dataset_api_datasets_images__dataset_id__delete",
+    "parameters": [
+     {
+      "name": "dataset_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Dataset Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OkResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/datasets/images/{dataset_id}/rejected": {
+   "get": {
+    "tags": [
+     "image datasets"
+    ],
+    "summary": "Rejected images (invalid, duplicate, conflicting) and failed landmark detections",
+    "operationId": "rejected_images_api_datasets_images__dataset_id__rejected_get",
+    "parameters": [
+     {
+      "name": "dataset_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Dataset Id"
+      }
+     },
+     {
+      "name": "category",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 32
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Category"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 5000,
+       "minimum": 1,
+       "default": 100,
+       "title": "Limit"
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "default": 0,
+       "title": "Offset"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RejectedImagesResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/datasets/images/{dataset_id}/cancel": {
+   "post": {
+    "tags": [
+     "image datasets"
+    ],
+    "summary": "Cancel Import",
+    "operationId": "cancel_import_api_datasets_images__dataset_id__cancel_post",
+    "parameters": [
+     {
+      "name": "dataset_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Dataset Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ImageDatasetOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/translation/gloss-to-text": {
    "post": {
     "tags": [
@@ -2166,6 +2474,19 @@
        }
       ],
       "title": "Category"
+     },
+     "speech": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 120
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Speech",
+      "description": "Exact English speech output once the sign is validated"
      }
     },
     "type": "object",
@@ -2637,6 +2958,50 @@
        }
       ],
       "title": "Val Accuracy"
+     },
+     "val_macro_precision": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Val Macro Precision"
+     },
+     "val_macro_recall": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Val Macro Recall"
+     },
+     "val_macro_f1": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Val Macro F1"
+     },
+     "val_none_recall": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Val None Recall"
      }
     },
     "type": "object",
@@ -2720,6 +3085,113 @@
       },
       "type": "array",
       "title": "Warnings"
+     },
+     "training_history": {
+      "items": {
+       "$ref": "#/components/schemas/EpochRecord"
+      },
+      "type": "array",
+      "title": "Training History"
+     },
+     "training_seconds": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Training Seconds"
+     },
+     "live_decision_rule": {
+      "anyOf": [
+       {
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Live Decision Rule",
+      "description": "what the live accept/uncertain/reject rule (+ unknown-sign gate) does on test data"
+     },
+     "external_domain_shift": {
+      "anyOf": [
+       {
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "External Domain Shift",
+      "description": "other-source images: the external_dev half only; the sealed half is evaluated exclusively by `ml.evaluation.external_audit --final`"
+     },
+     "incomplete_two_hand_detections": {
+      "anyOf": [
+       {
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Incomplete Two Hand Detections",
+      "description": "real test images with one hand of a two-handed sign: the live rule should reject them"
+     },
+     "robustness": {
+      "anyOf": [
+       {
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Robustness",
+      "description": "accuracy and unknown-sign-gate acceptance on mirrored / re-viewed test landmarks"
+     },
+     "recorded_signers": {
+      "anyOf": [
+       {
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Recorded Signers",
+      "description": "signer-independent check on recorded Training Studio samples of the same signs"
+     },
+     "unknown_sign_rejection": {
+      "anyOf": [
+       {
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Unknown Sign Rejection"
+     },
+     "augmentation": {
+      "anyOf": [
+       {
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Augmentation"
+     },
+     "excluded_classes": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Excluded Classes"
      }
     },
     "type": "object",
@@ -3262,6 +3734,420 @@
     ],
     "title": "HealthResponse"
    },
+   "ImageClassOut": {
+    "properties": {
+     "folder": {
+      "type": "string",
+      "title": "Folder"
+     },
+     "gloss": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Gloss"
+     },
+     "english": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "English"
+     },
+     "mapping_source": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mapping Source"
+     },
+     "usable": {
+      "type": "boolean",
+      "title": "Usable",
+      "default": false
+     },
+     "added_to_dictionary": {
+      "type": "boolean",
+      "title": "Added To Dictionary",
+      "default": false
+     },
+     "reason": {
+      "type": "string",
+      "title": "Reason",
+      "default": ""
+     },
+     "images": {
+      "type": "integer",
+      "title": "Images",
+      "default": 0
+     },
+     "signer_dirs": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Signer Dirs"
+     },
+     "accepted_images": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Accepted Images"
+     },
+     "hands_detected": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Hands Detected"
+     },
+     "no_hand": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "No Hand"
+     },
+     "incomplete": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Incomplete"
+     },
+     "complete": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Complete"
+     },
+     "two_hand_rate": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Two Hand Rate"
+     },
+     "hands": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "one",
+         "two"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Hands"
+     },
+     "signers": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Signers"
+     },
+     "split": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "type": "object",
+      "title": "Split"
+     }
+    },
+    "type": "object",
+    "required": [
+     "folder"
+    ],
+    "title": "ImageClassOut"
+   },
+   "ImageDatasetOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "root": {
+      "type": "string",
+      "title": "Root"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "running",
+       "succeeded",
+       "failed",
+       "cancelled",
+       "interrupted"
+      ],
+      "title": "Status"
+     },
+     "created_at": {
+      "type": "string",
+      "title": "Created At"
+     },
+     "finished_at": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Finished At"
+     },
+     "progress": {
+      "$ref": "#/components/schemas/ImportProgress"
+     },
+     "settings": {
+      "type": "object",
+      "title": "Settings"
+     },
+     "classes": {
+      "items": {
+       "$ref": "#/components/schemas/ImageClassOut"
+      },
+      "type": "array",
+      "title": "Classes"
+     },
+     "unmapped_folders": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Unmapped Folders"
+     },
+     "totals": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "type": "object",
+      "title": "Totals"
+     },
+     "split": {
+      "anyOf": [
+       {
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Split"
+     },
+     "warnings": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Warnings"
+     },
+     "readiness": {
+      "$ref": "#/components/schemas/Readiness"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "log_tail": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Log Tail"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "name",
+     "root",
+     "status",
+     "created_at",
+     "progress",
+     "classes",
+     "readiness"
+    ],
+    "title": "ImageDatasetOut"
+   },
+   "ImageImportRequest": {
+    "properties": {
+     "root_path": {
+      "type": "string",
+      "maxLength": 1024,
+      "minLength": 3,
+      "title": "Root Path",
+      "description": "absolute path of a folder on this computer with one sub-folder per sign (optionally <sign>/<signer>/ sub-folders or a signers.csv)"
+     },
+     "name": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 80
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     },
+     "mapping": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "type": "object",
+      "title": "Mapping",
+      "description": "explicit folder name -> Sign Dictionary gloss overrides"
+     },
+     "add_missing_signs": {
+      "type": "boolean",
+      "title": "Add Missing Signs",
+      "description": "add folders that match no Sign Dictionary entry as UNVALIDATED entries (validate them in the Sign Dictionary before training)",
+      "default": false
+     },
+     "min_detection_confidence": {
+      "type": "number",
+      "maximum": 0.95,
+      "minimum": 0.05,
+      "title": "Min Detection Confidence",
+      "default": 0.3
+     },
+     "upscale_to": {
+      "type": "integer",
+      "maximum": 2048.0,
+      "minimum": 0.0,
+      "title": "Upscale To",
+      "description": "enlarge images smaller than this (0 = off)",
+      "default": 0
+     },
+     "split_strategy": {
+      "type": "string",
+      "enum": [
+       "auto",
+       "signer",
+       "sequence",
+       "group"
+      ],
+      "title": "Split Strategy",
+      "default": "auto"
+     },
+     "seed": {
+      "type": "integer",
+      "maximum": 2147483647.0,
+      "minimum": 0.0,
+      "title": "Seed",
+      "default": 42
+     },
+     "workers": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 32.0,
+        "minimum": 1.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Workers"
+     }
+    },
+    "type": "object",
+    "required": [
+     "root_path"
+    ],
+    "title": "ImageImportRequest"
+   },
+   "ImportProgress": {
+    "properties": {
+     "phase": {
+      "type": "string",
+      "title": "Phase",
+      "default": "queued"
+     },
+     "message": {
+      "type": "string",
+      "title": "Message",
+      "default": ""
+     },
+     "done": {
+      "type": "integer",
+      "title": "Done",
+      "default": 0
+     },
+     "total": {
+      "type": "integer",
+      "title": "Total",
+      "default": 0
+     },
+     "percent": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Percent"
+     }
+    },
+    "type": "object",
+    "title": "ImportProgress"
+   },
    "KindReadiness": {
     "properties": {
      "ready": {
@@ -3749,6 +4635,32 @@
       "type": "string",
       "title": "Notes",
       "default": ""
+     },
+     "source": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "samples",
+         "images"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source"
+     },
+     "image_dataset": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Image Dataset"
      }
     },
     "type": "object",
@@ -4211,6 +5123,106 @@
      "supported"
     ],
     "title": "ProviderCapability"
+   },
+   "Readiness": {
+    "properties": {
+     "ready": {
+      "type": "boolean",
+      "title": "Ready"
+     },
+     "trainable_labels": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Trainable Labels"
+     },
+     "reasons": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Reasons"
+     }
+    },
+    "type": "object",
+    "required": [
+     "ready",
+     "trainable_labels",
+     "reasons"
+    ],
+    "title": "Readiness"
+   },
+   "RejectedImageOut": {
+    "properties": {
+     "path": {
+      "type": "string",
+      "title": "Path"
+     },
+     "folder": {
+      "type": "string",
+      "title": "Folder"
+     },
+     "gloss": {
+      "type": "string",
+      "title": "Gloss"
+     },
+     "category": {
+      "type": "string",
+      "title": "Category"
+     },
+     "severity": {
+      "type": "string",
+      "enum": [
+       "rejected",
+       "flagged"
+      ],
+      "title": "Severity"
+     },
+     "reason": {
+      "type": "string",
+      "title": "Reason"
+     }
+    },
+    "type": "object",
+    "required": [
+     "path",
+     "folder",
+     "gloss",
+     "category",
+     "severity",
+     "reason"
+    ],
+    "title": "RejectedImageOut"
+   },
+   "RejectedImagesResponse": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/RejectedImageOut"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "total": {
+      "type": "integer",
+      "title": "Total"
+     },
+     "by_category": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "type": "object",
+      "title": "By Category"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "total",
+     "by_category"
+    ],
+    "title": "RejectedImagesResponse"
    },
    "ReviewDecision": {
     "properties": {
@@ -4896,6 +5908,29 @@
       ],
       "title": "Kind"
      },
+     "source": {
+      "type": "string",
+      "enum": [
+       "samples",
+       "images"
+      ],
+      "title": "Source",
+      "description": "'samples': recorded landmark samples (static MLP or dynamic GRU); 'images': an imported image dataset (static MLP only, see /api/datasets/images)",
+      "default": "samples"
+     },
+     "image_dataset": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9-]{0,47}$"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Image Dataset",
+      "description": "imported image dataset id (source='images')"
+     },
      "dataset_version": {
       "type": "string",
       "pattern": "^(new|latest|v\\d{4})$",
@@ -4909,6 +5944,14 @@
       "minimum": 1.0,
       "title": "Epochs",
       "default": 60
+     },
+     "patience": {
+      "type": "integer",
+      "maximum": 200.0,
+      "minimum": 1.0,
+      "title": "Patience",
+      "description": "early stopping: stop after this many epochs without validation-loss improvement",
+      "default": 15
      },
      "seed": {
       "type": "integer",
@@ -5583,6 +6626,17 @@
        }
       ],
       "title": "Uses Face"
+     },
+     "speech": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Speech"
      },
      "validation": {
       "$ref": "#/components/schemas/ValidationRecordOut"

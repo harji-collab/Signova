@@ -1,7 +1,7 @@
 {
   "name": "SIGNOVA ISL core vocabulary (candidate list)",
   "sign_language": "ISL",
-  "version": 71,
+  "version": 72,
   "notice": "CANDIDATE vocabulary. English/Tamil fields describe MEANINGS only. No sign form is asserted. Every entry must be verified by a qualified ISL signer or an authoritative ISL reference (e.g. ISLRTC ISL Dictionary) and marked validated (with validated_by + reference) before it can be recorded, trained, recognized or rendered. Tamil text is a lexical rendering of the meaning and should be reviewed by a Tamil speaker.",
   "entries": [
     {
@@ -19,6 +19,7 @@
       "motion": null,
       "hands": null,
       "uses_face": null,
+      "speech": "Hello",
       "validation": {
         "status": "unvalidated",
         "validated_by": null,
@@ -40,6 +41,7 @@
       "motion": null,
       "hands": null,
       "uses_face": null,
+      "speech": "Thank you",
       "validation": {
         "status": "unvalidated",
         "validated_by": null,
@@ -58,6 +60,7 @@
       "motion": null,
       "hands": null,
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "unvalidated",
         "validated_by": null,
@@ -79,6 +82,7 @@
       "motion": null,
       "hands": null,
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "unvalidated",
         "validated_by": null,
@@ -103,6 +107,7 @@
       "motion": null,
       "hands": null,
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "unvalidated",
         "validated_by": null,
@@ -124,6 +129,7 @@
       "motion": null,
       "hands": null,
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "unvalidated",
         "validated_by": null,
@@ -145,6 +151,7 @@
       "motion": null,
       "hands": null,
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "unvalidated",
         "validated_by": null,
@@ -165,6 +172,7 @@
       "motion": null,
       "hands": null,
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "unvalidated",
         "validated_by": null,
@@ -187,6 +195,7 @@
       "motion": null,
       "hands": null,
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "unvalidated",
         "validated_by": null,
@@ -208,6 +217,7 @@
       "motion": null,
       "hands": null,
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "unvalidated",
         "validated_by": null,
@@ -229,6 +239,7 @@
       "motion": null,
       "hands": null,
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "unvalidated",
         "validated_by": null,
@@ -249,6 +260,7 @@
       "motion": null,
       "hands": null,
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "unvalidated",
         "validated_by": null,
@@ -269,6 +281,7 @@
       "motion": null,
       "hands": null,
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "unvalidated",
         "validated_by": null,
@@ -289,6 +302,7 @@
       "motion": null,
       "hands": null,
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "unvalidated",
         "validated_by": null,
@@ -313,6 +327,7 @@
       "motion": null,
       "hands": null,
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "unvalidated",
         "validated_by": null,
@@ -336,6 +351,7 @@
       "motion": null,
       "hands": null,
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "unvalidated",
         "validated_by": null,
@@ -358,6 +374,7 @@
       "motion": null,
       "hands": null,
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "unvalidated",
         "validated_by": null,
@@ -381,6 +398,7 @@
       "motion": null,
       "hands": null,
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "unvalidated",
         "validated_by": null,
@@ -404,6 +422,7 @@
       "motion": null,
       "hands": null,
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "unvalidated",
         "validated_by": null,
@@ -422,6 +441,7 @@
       "motion": null,
       "hands": null,
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "unvalidated",
         "validated_by": null,
@@ -440,6 +460,7 @@
       "motion": null,
       "hands": null,
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "unvalidated",
         "validated_by": null,
@@ -458,6 +479,7 @@
       "motion": null,
       "hands": null,
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "unvalidated",
         "validated_by": null,
@@ -476,6 +498,7 @@
       "motion": null,
       "hands": null,
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "unvalidated",
         "validated_by": null,
@@ -500,6 +523,7 @@
       "motion": null,
       "hands": null,
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "unvalidated",
         "validated_by": null,
@@ -518,6 +542,7 @@
       "motion": null,
       "hands": null,
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "unvalidated",
         "validated_by": null,
@@ -536,6 +561,7 @@
       "motion": null,
       "hands": null,
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "unvalidated",
         "validated_by": null,
@@ -556,6 +582,7 @@
       "motion": null,
       "hands": null,
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "unvalidated",
         "validated_by": null,
@@ -577,6 +604,7 @@
       "motion": null,
       "hands": null,
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "unvalidated",
         "validated_by": null,
@@ -597,6 +625,7 @@
       "motion": "static",
       "hands": "two",
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "validated",
         "validated_by": "dataset folder labels supplied by the project owner (not reviewed by an ISL signer)",
@@ -617,6 +646,7 @@
       "motion": "static",
       "hands": "two",
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "validated",
         "validated_by": "dataset folder labels supplied by the project owner (not reviewed by an ISL signer)",
@@ -637,6 +667,7 @@
       "motion": "static",
       "hands": "one",
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "validated",
         "validated_by": "dataset folder labels supplied by the project owner (not reviewed by an ISL signer)",
@@ -657,6 +688,7 @@
       "motion": "static",
       "hands": "two",
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "validated",
         "validated_by": "dataset folder labels supplied by the project owner (not reviewed by an ISL signer)",
@@ -677,6 +709,7 @@
       "motion": "static",
       "hands": "two",
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "validated",
         "validated_by": "dataset folder labels supplied by the project owner (not reviewed by an ISL signer)",
@@ -697,6 +730,7 @@
       "motion": "static",
       "hands": "two",
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "validated",
         "validated_by": "dataset folder labels supplied by the project owner (not reviewed by an ISL signer)",
@@ -717,6 +751,7 @@
       "motion": "static",
       "hands": "two",
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "validated",
         "validated_by": "dataset folder labels supplied by the project owner (not reviewed by an ISL signer)",
@@ -737,6 +772,7 @@
       "motion": "static",
       "hands": "two",
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "validated",
         "validated_by": "dataset folder labels supplied by the project owner (not reviewed by an ISL signer)",
@@ -757,6 +793,7 @@
       "motion": "static",
       "hands": "one",
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "validated",
         "validated_by": "dataset folder labels supplied by the project owner (not reviewed by an ISL signer)",
@@ -777,6 +814,7 @@
       "motion": "static",
       "hands": "one",
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "validated",
         "validated_by": "dataset folder labels supplied by the project owner (not reviewed by an ISL signer)",
@@ -797,6 +835,7 @@
       "motion": "static",
       "hands": "two",
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "validated",
         "validated_by": "dataset folder labels supplied by the project owner (not reviewed by an ISL signer)",
@@ -817,6 +856,7 @@
       "motion": "static",
       "hands": "one",
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "validated",
         "validated_by": "dataset folder labels supplied by the project owner (not reviewed by an ISL signer)",
@@ -837,6 +877,7 @@
       "motion": "static",
       "hands": "two",
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "validated",
         "validated_by": "dataset folder labels supplied by the project owner (not reviewed by an ISL signer)",
@@ -857,6 +898,7 @@
       "motion": "static",
       "hands": "one",
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "validated",
         "validated_by": "dataset folder labels supplied by the project owner (not reviewed by an ISL signer)",
@@ -877,6 +919,7 @@
       "motion": "static",
       "hands": "one",
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "validated",
         "validated_by": "dataset folder labels supplied by the project owner (not reviewed by an ISL signer)",
@@ -897,6 +940,7 @@
       "motion": "static",
       "hands": "two",
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "validated",
         "validated_by": "dataset folder labels supplied by the project owner (not reviewed by an ISL signer)",
@@ -917,6 +961,7 @@
       "motion": "static",
       "hands": "one",
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "validated",
         "validated_by": "dataset folder labels supplied by the project owner (not reviewed by an ISL signer)",
@@ -937,6 +982,7 @@
       "motion": "static",
       "hands": "one",
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "validated",
         "validated_by": "dataset folder labels supplied by the project owner (not reviewed by an ISL signer)",
@@ -957,6 +1003,7 @@
       "motion": "static",
       "hands": "two",
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "validated",
         "validated_by": "dataset folder labels supplied by the project owner (not reviewed by an ISL signer)",
@@ -977,6 +1024,7 @@
       "motion": "static",
       "hands": "two",
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "validated",
         "validated_by": "dataset folder labels supplied by the project owner (not reviewed by an ISL signer)",
@@ -997,6 +1045,7 @@
       "motion": "static",
       "hands": "one",
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "validated",
         "validated_by": "dataset folder labels supplied by the project owner (not reviewed by an ISL signer)",
@@ -1017,6 +1066,7 @@
       "motion": "static",
       "hands": "one",
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "validated",
         "validated_by": "dataset folder labels supplied by the project owner (not reviewed by an ISL signer)",
@@ -1037,6 +1087,7 @@
       "motion": "static",
       "hands": "two",
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "validated",
         "validated_by": "dataset folder labels supplied by the project owner (not reviewed by an ISL signer)",
@@ -1057,6 +1108,7 @@
       "motion": "static",
       "hands": "two",
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "validated",
         "validated_by": "dataset folder labels supplied by the project owner (not reviewed by an ISL signer)",
@@ -1077,6 +1129,7 @@
       "motion": "static",
       "hands": "two",
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "validated",
         "validated_by": "dataset folder labels supplied by the project owner (not reviewed by an ISL signer)",
@@ -1097,6 +1150,7 @@
       "motion": "static",
       "hands": "two",
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "validated",
         "validated_by": "dataset folder labels supplied by the project owner (not reviewed by an ISL signer)",
@@ -1117,6 +1171,7 @@
       "motion": "static",
       "hands": "one",
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "validated",
         "validated_by": "dataset folder labels supplied by the project owner (not reviewed by an ISL signer)",
@@ -1137,6 +1192,7 @@
       "motion": "static",
       "hands": "one",
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "validated",
         "validated_by": "dataset folder labels supplied by the project owner (not reviewed by an ISL signer)",
@@ -1157,6 +1213,7 @@
       "motion": "static",
       "hands": "one",
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "validated",
         "validated_by": "dataset folder labels supplied by the project owner (not reviewed by an ISL signer)",
@@ -1177,6 +1234,7 @@
       "motion": "static",
       "hands": "one",
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "validated",
         "validated_by": "dataset folder labels supplied by the project owner (not reviewed by an ISL signer)",
@@ -1197,6 +1255,7 @@
       "motion": "static",
       "hands": "one",
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "validated",
         "validated_by": "dataset folder labels supplied by the project owner (not reviewed by an ISL signer)",
@@ -1217,6 +1276,7 @@
       "motion": "static",
       "hands": "one",
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "validated",
         "validated_by": "dataset folder labels supplied by the project owner (not reviewed by an ISL signer)",
@@ -1237,6 +1297,7 @@
       "motion": "static",
       "hands": "one",
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "validated",
         "validated_by": "dataset folder labels supplied by the project owner (not reviewed by an ISL signer)",
@@ -1257,6 +1318,7 @@
       "motion": "static",
       "hands": "one",
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "validated",
         "validated_by": "dataset folder labels supplied by the project owner (not reviewed by an ISL signer)",
@@ -1277,12 +1339,37 @@
       "motion": "static",
       "hands": "one",
       "uses_face": null,
+      "speech": null,
       "validation": {
         "status": "validated",
         "validated_by": "dataset folder labels supplied by the project owner (not reviewed by an ISL signer)",
         "reference": "Indian Sign Language image dataset 'Indian' (35 classes, 42,745 images); class folder '9' (1200 images)",
         "validated_at": "2026-12-19T21:08:07+00:00",
         "notes": "Static handshape as performed by the dataset's main signer. Regional ISL variants exist; have a qualified ISL signer confirm before relying on it."
+      }
+    },
+    {
+      "gloss": "NEED_WATER",
+      "english": "I need water",
+      "tamil": "எனக்கு தண்ணீர் வேண்டும்",
+      "english_synonyms": [
+        "need water",
+        "i need some water",
+        "i want water",
+        "i want some water"
+      ],
+      "tamil_synonyms": [],
+      "category": "phrase",
+      "motion": "dynamic",
+      "hands": null,
+      "uses_face": null,
+      "speech": "I need water",
+      "validation": {
+        "status": "unvalidated",
+        "validated_by": null,
+        "reference": null,
+        "validated_at": null,
+        "notes": "Phrase-level expression recognised as one unit. The ISLRTC ISL Dictionary (Jan 2024) has I_Me, Water and Drinking_Water videos but no NEED sign and no complete 'I need water' video, so samples are phrase recordings made in the Training Studio. Validate only after a qualified ISL signer confirms the recorded phrase form."
       }
     }
   ]

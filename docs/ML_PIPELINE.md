@@ -230,11 +230,36 @@ Inference always uses ONNX Runtime on CPU, which is fast enough for these small 
 
 ---
 
-## 9b. Image datasets (ISL alphabet & numbers)
+## 9b. Image datasets (static signs from photos)
 
-Use this when you have a folder of labelled **still images**, one sub-folder per class (`A`…`Z`, `1`…`9`).
-The pipeline never copies the images. Caches live in `data/isl_images/` (git-ignored) and the report in
-`docs/reports/isl_images/REPORT.md`.
+Use this when you have a folder of labelled **still images**, one sub-folder per sign. The images are
+never copied or modified. A step-by-step guide with exact PowerShell commands (Training Studio, CLI and
+REST) is in [IMAGE_DATASET_TRAINING.md](IMAGE_DATASET_TRAINING.md).
+
+**Main route (any static-sign image dataset).** This route is a bulk import followed by training:
+
+```powershell
+.\.venv\Scripts\python -m ml.datasets.isl_images.importer --root "C:\path\to\dataset" --name "my signs"
+.\.venv\Scripts\python -m ml.training.train_isl_landmarks --work "data\image_datasets\<dataset id>" --device cuda
+```
+
+The same jobs run from **Training Studio → Bulk Image Dataset Import** (`POST /api/datasets/images/import`),
+followed by **Training Data: Imported image dataset** (`POST /api/training/start` with `source: "images"`).
+
+| Stage | What it does |
+|---|---|
+| Discover | Each folder name becomes one sign. Folders are mapped to Sign Dictionary glosses by: explicit `--map` → `_NONE` → letter/digit (`FS_A`, `NUM_7`) → gloss id → English word/synonym. Unmatched folders are skipped and reported, or added as *unvalidated* entries with `--add-missing-signs`. |
+| Validate | Decodes every image. Rejects corrupt or truncated files and images under 32 px, drops byte-identical duplicates, and rejects images filed under two different signs. Each reason is written to `rejected.csv`. |
+| Extract | MediaPipe Hand Landmarker (IMAGE mode, ≤ 2 hands), run in parallel worker processes. Results are cached by MD5 + settings + model hash and reused across imports. Images with no hand, or with one hand for a two-handed sign, are *flagged*. They are excluded from training but counted in end-to-end accuracy. |
+| Split | `signer_holdout` if every image has a signer (sub-folder `sign/signer/` or `signers.csv`) and there are ≥ 3 signers. Otherwise `frame_blocks` for video-frame file names. Otherwise `near_duplicate_groups` (dHash clusters never straddle splits). Leakage is measured against a random-split baseline. |
+| Train | Only validated signs with ≥ `--min-per-class` complete training images are used. The 159-dim hands features are computed by the same `frame_features` code as live inference. Training uses an MLP, CUDA if available, early stopping on validation loss, per-epoch validation precision/recall/F1, temperature calibration and the Mahalanobis unknown-sign gate. Defaults since the external audit: realistic landmark augmentation (`--augment realistic`), a `_NONE` class learned from real one-hand views of two-handed signs (`--partial-negatives on`; a single hand that *is* a one-handed sign is left out), and a gate fitted on the same augmented, mirrored variation as the classifier (`--gate-fit augmented`). |
+| Evaluate | Held-out test, live rule through the real engine (`predict_once`), one-hand views of two-handed signs, robustness to mirrored / tilted / side views, other-source images on their `external_dev` half only (with sign-convention conflict flags), and recorded Training Studio samples as a signer-independent check. |
+| Audit | `python -m ml.evaluation.external_audit --work <dataset> --model-id <id> [--model-id <id2>]` checks label mapping, feature parity, ONNX parity, confusion, label permutations, nearest neighbours and leakage, and writes `<run>/audit/`. `--recorded` evaluates recorded samples. `--final` evaluates the sealed external half and logs each call in `<dataset>/sealed_evaluations.json`. See [reports/isl_images/EXTERNAL_AUDIT.md](reports/isl_images/EXTERNAL_AUDIT.md). |
+| Export | `model.onnx` with `signova_labels`, `signova_model_id`, `signova_feature_fingerprint` and `signova_temperature` metadata, plus `labels.json` (`signova-labels/1`: index → gloss, source folders, hands, rejection thresholds), `ood.npz` and `evaluation.json`. The model is registered as a static **candidate**. |
+| Deploy | `python -m ml.evaluation.evaluate --deploy <id>`, or **Deploy** in the Training Studio. The running backend reloads the registry, and live Sign → Voice uses the model with the same rejection rules. |
+
+**Original alphabet/number route.** These are the underlying tools, used for the first ISL model.
+Caches live in `data/isl_images/` (git-ignored) and the report in `docs/reports/isl_images/REPORT.md`.
 
 | Step | Command | What it does |
 |---|---|---|

@@ -27,7 +27,7 @@ powershell -ExecutionPolicy Bypass -File scripts\dev.ps1
 | `landmarks.ts` | `LandmarkExtractor`: MediaPipe Hand + Pose + Face (VIDEO mode), GPU delegate with CPU fallback, handedness resolution, 17-point face subset | Feed the **unmirrored** `<video>`. Mirror only the display. |
 | `media.ts` | `media` singleton: one camera stream app-wide, mic acquire/release, released on `pagehide`, error codes `PERMISSION_DENIED`/`NO_DEVICE`/`DEVICE_BUSY`/`INSECURE_CONTEXT`/`UNSUPPORTED` | Never call `getUserMedia` directly. |
 | `useLandmarkStream.ts` | React hook: camera + throttled extraction loop. Releases the camera on unmount, on `stop()` and when the tab is hidden | `owner` string identifies the page that holds the camera. |
-| `speech.ts` | `speak(text, lang)` through browser SpeechSynthesis, and `AudioRecorder` (MediaRecorder, releases the mic on stop) | Tamil voices depend on the OS. |
+| `speech.ts` | `speak(text, lang)` (cancels current speech) and `enqueueSpeech(text, lang)` (queues, used for automatic speech) through browser SpeechSynthesis, and `AudioRecorder` (MediaRecorder, releases the mic on stop) | Tamil voices depend on the OS. |
 
 The scaffold pages (`src/pages/*`) show working wiring for each flow. Treat them as reference
 implementations, not as design.
@@ -89,3 +89,60 @@ by this work. The items below are suggestions for the UI owner, and all of them 
    `SIGNOVA_STATIC_HOLD_MS`). `status.state == "holding"` can drive a progress ring.
 6. **Scope text.** Say "fingerspelling (A–Z) and numbers (1–9)". Do not imply that sentence-level ISL is
    recognised.
+
+## 7. Training Studio: image-dataset import and evaluation (2026-12-20)
+
+Antigravity's UI is merged into `master`. This change was requested directly, as Training Studio work, and
+was made **additively**: no existing component, style or behaviour was removed. Dynamic GRU and recorded-sample
+training work as before.
+
+* **New components:**
+  * `src/components/ImageDatasetImport.tsx` is the "Bulk Image Dataset Import" panel. It provides the path form,
+    polls progress, and shows a per-dataset report (sign mapping, hands detected, split, leakage check,
+    warnings, rejected/flagged images).
+  * `src/components/EvaluationReport.tsx` shows held-out accuracy, macro precision/recall/F1, live
+    accept/reject rates, a confusion-matrix heatmap and a per-sign table. Its "Rejection & generalisation
+    checks" section (`RobustnessNotes`) adds: one hand of a two-handed sign wrongly accepted, mirrored-hand
+    accuracy and gate acceptance, other-source accuracy and wrong accepts (external_dev half), recorded
+    signers ("not measured" until samples exist) and sign-convention conflict notes.
+* **`TrainingStudio.tsx`:**
+  * a *Training Data* select (recorded samples / imported image dataset), an image-dataset select, and an
+    *Early-Stop Patience* input
+  * readiness reasons shown for the chosen source
+  * validation P/R/F1 shown on the last epoch
+  * `<EvaluationReport>` shown after a successful job
+* **`lib/api.ts` / `lib/types.ts`:**
+  * `imageDatasets`, `imageDataset`, `importImageDataset`, `imageDatasetRejected`, `cancelImageImport`,
+    `deleteImageDataset`
+  * the `TrainingStartRequest` fields `source`, `image_dataset`, `patience`
+  * the `ModelVersion` fields `source`, `image_dataset`
+  * new `EvaluationMetrics` fields
+* **API:** see `docs/API_CONTRACT.md` §3.4.1 and the 0.3.1 changelog entry. All changes are backward-compatible.
+  A static model may now list `_NONE` as its last label (one hand of a two-handed sign): never show it as a sign.
+* **Status:** type-checked and built (`npm run build`, vitest 6/6). **Not visually checked in a browser yet.**
+  Restyle freely, but keep the honest states: show "not tested" when a sign has no test images, show
+  external-set and leakage warnings, and never display accuracy without its warnings.
+
+## 8. Sign to Voice: automatic speech (2026-12-20)
+
+Adapted from the *idea* of the open-source "Sign-To-Speech-Conversion" project (recognise → build
+the text → speak it); none of its code or its ASL model is used. SIGNOVA keeps its own ISL models
+and speaks offline through the browser.
+
+* **What the user sees:** a **Speak automatically** checkbox (default on, saved in preferences as
+  `autoSpeak`) and a **Space** button next to Undo/Clear. Recognised signs are spoken without pressing
+  anything; a "Spoken: …" line shows the last utterances.
+* **Wiring (`SignToVoice.tsx`):** the socket is opened with `params: { speak: "1" }`. Each
+  `{type:"speak"}` message is played **once per `utterance_id`** with `enqueueSpeech()` (queued, never
+  cancels the previous word) and only while the checkbox is on. Turning it off calls `stopSpeaking()`.
+* **What gets spoken is decided by the backend** (`backend/app/services/recognition/speech.py`), so the
+  UI must not add its own speech triggers: word signs with a vocabulary `speech` text (HELLO →
+  "Hello", THANK_YOU → "Thank you", NEED_WATER → "I need water") are spoken once when recognised;
+  fingerspelled letters/numbers are spoken as one word when the hands are lowered, **Space** is
+  pressed, or a word sign follows; uncertain candidates only after the user confirms them; typed
+  tokens never. Lowering the hands after a spelled word also adds an automatic word break
+  (`BufferToken.source: "auto"`), so the text shows the same words that were spoken.
+* **API:** `docs/API_CONTRACT.md` §4 and the 0.4.0 changelog entry. Backward-compatible: clients that do
+  not send `speak=1` never receive `speak` messages.
+* **Status:** type-checked, built, vitest 6/6 and backend tests pass. **Not checked in a real browser
+  with a webcam yet.**

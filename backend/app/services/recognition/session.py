@@ -9,9 +9,11 @@ from collections import OrderedDict
 from typing import Any, Awaitable, Callable
 
 from ml.preprocessing.landmarks import LandmarkFrame, LandmarkValidationError
+from ml.vocabulary import SPACE_TOKEN, char_of
 
 from .buffer import SentenceBuffer
 from .engine import Decision, RecognitionEngine
+from .speech import SIGNED_SOURCES, SpeechGuard
 
 MAX_PENDING_CANDIDATES = 5
 MODEL_UNAVAILABLE_NOTICE_MS = 5000
@@ -25,6 +27,9 @@ class RecognitionSession:
         is_usable: Callable[[str], bool],
         model_info: dict[str, Any],
         status_interval_ms: int = 250,
+        speech_for: Callable[[str], str | None] | None = None,
+        auto_speak: bool = False,
+        speech_repeat_ms: int = 3000,
     ):
         self.id = uuid.uuid4().hex[:16]
         self.user_id = user_id
@@ -44,6 +49,11 @@ class RecognitionSession:
         self._last_status_wall = 0.0
         self._last_state: str | None = None
         self._last_unavailable: dict[str, float] = {}
+        # automatic speech (see speech.py). The guard always tracks what was said, so switching
+        # auto_speak on later never replays old tokens; messages are only sent while it is on.
+        self.speech = SpeechGuard(speech_for or (lambda g: None), speech_repeat_ms)
+        self.auto_speak = auto_speak
+        self._hand_resets_seen = engine.hand_resets
 
     # ---- frames ------------------------------------------------------------------------------
     def on_frame(self, raw: dict) -> list[dict]:
@@ -62,6 +72,9 @@ class RecognitionSession:
             msgs: list[dict] = []
             for d in self.engine.process(frame):
                 msgs.extend(self._on_decision(d, now))
+            if self.engine.hand_resets != self._hand_resets_seen:  # hands lowered: the word is complete
+                self._hand_resets_seen = self.engine.hand_resets
+                msgs.extend(self._word_boundary(now))
             state_changed = self.engine.state != self._last_state
             if state_changed or (now - self._last_status_wall) * 1000 >= self.status_interval_ms:
                 msgs.append(self.status_message(frame))
@@ -103,6 +116,7 @@ class RecognitionSession:
             return [
                 {"type": "prediction", "prediction": pred, "token_id": tok.id},
                 {"type": "buffer", "buffer": self.buffer.snapshot()},
+                *self._speak(self.speech.on_token(self.buffer.tokens, tok, now)),
             ]
         if d.status == "uncertain" and d.gloss:
             cid = uuid.uuid4().hex[:12]
@@ -135,7 +149,7 @@ class RecognitionSession:
                     return self._buffer_op(msg)
                 if t == "reset":
                     self.engine.reset()
-                    return [self.status_message()]
+                    return [self.status_message(), *self._word_boundary(time.time())]
                 if t == "configure":
                     return self._configure(msg)
                 if t == "ping":
@@ -154,7 +168,30 @@ class RecognitionSession:
             if not 0.2 < a < 5.0:
                 raise ValueError("camera_aspect must be width/height between 0.2 and 5")
             self.engine.camera_aspect = a
-        return [{"type": "configured", "camera_aspect": round(self.engine.camera_aspect, 4)}]
+        if "auto_speak" in msg:
+            if not isinstance(msg["auto_speak"], bool):
+                raise ValueError("auto_speak must be true or false")
+            self.auto_speak = msg["auto_speak"]
+        return [{"type": "configured", "camera_aspect": round(self.engine.camera_aspect, 4),
+                 "auto_speak": self.auto_speak}]
+
+    def _speak(self, msgs: list[dict]) -> list[dict]:
+        return msgs if self.auto_speak else []
+
+    def _word_boundary(self, now: float) -> list[dict]:
+        """Hands lowered / reset: a signed fingerspelled word is complete. It is spoken (if auto-speech
+        is on) and followed by an automatic word break, so the text shows the same words that were
+        spoken ("HI 25", not "HI25"). The break is an ordinary token: Undo removes it."""
+        out = self._speak(self.speech.on_boundary(self.buffer.tokens, now))
+        toks = self.buffer.tokens
+        if toks and char_of(toks[-1].gloss) is not None and toks[-1].source in SIGNED_SOURCES:
+            try:
+                tok = self.buffer.append(SPACE_TOKEN, "auto")
+            except ValueError:  # buffer full
+                return out
+            self.speech.spoken.add(tok.id)
+            out.insert(0, {"type": "buffer", "buffer": self.buffer.snapshot()})
+        return out
 
     def _confirm(self, msg: dict) -> list[dict]:
         cid = str(msg.get("candidate_id"))
@@ -170,6 +207,7 @@ class RecognitionSession:
         out = [
             {"type": "buffer", "buffer": self.buffer.snapshot()},
             {"type": "candidates", "candidates": list(self.candidates.values())},
+            *self._speak(self.speech.on_token(self.buffer.tokens, tok, time.time())),
         ]
         if source == "corrected":
             out.append({
@@ -183,12 +221,15 @@ class RecognitionSession:
 
     def _buffer_op(self, msg: dict) -> list[dict]:
         op = msg.get("op")
+        spoken: list[dict] = []
         if op == "undo":
             self.buffer.undo()
         elif op == "clear":
             self.buffer.clear()
-        elif op == "space":
-            self.buffer.space()
+        elif op == "space":  # word break: also completes (and speaks) a fingerspelled word
+            tok = self.buffer.space()
+            if tok is not None:
+                spoken = self.speech.on_token(self.buffer.tokens, tok, time.time())
         elif op == "delete":
             self.buffer.delete(str(msg.get("token_id")))
         elif op in ("replace", "insert", "append"):
@@ -199,11 +240,12 @@ class RecognitionSession:
                 self.buffer.replace(str(msg.get("token_id")), gloss)
             elif op == "insert":
                 self.buffer.insert(int(msg.get("index", len(self.buffer.tokens))), gloss)
-            else:
-                self.buffer.append(gloss, "typed")
+            else:  # typed signs are not spoken automatically, but they do end a spelled word
+                tok = self.buffer.append(gloss, "typed")
+                spoken = self.speech.on_token(self.buffer.tokens, tok, time.time())
         else:
             raise ValueError(f"unknown buffer op {op!r}")
-        return [{"type": "buffer", "buffer": self.buffer.snapshot()}]
+        return [{"type": "buffer", "buffer": self.buffer.snapshot()}, *self._speak(spoken)]
 
     def state_message(self) -> dict:
         return {
@@ -213,6 +255,7 @@ class RecognitionSession:
             "models": self.model_info,
             "buffer": self.buffer.snapshot(),
             "candidates": list(self.candidates.values()),
+            "auto_speak": self.auto_speak,
         }
 
 

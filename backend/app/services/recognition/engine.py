@@ -156,6 +156,7 @@ class RecognitionEngine:
         self.threshold_offset = threshold_offset
         self.state: str = "no_hands"
         self.inference_count = 0
+        self.hand_resets = 0  # times the hands were lowered / left the frame (word boundary for speech)
         self._prev: LandmarkFrame | None = None
         self._speed = 0.0
         self.reset()
@@ -213,6 +214,7 @@ class RecognitionEngine:
                 self._reset_since_emit = True
                 self._static_done_in_hold = False
                 self._still = 0
+                self.hand_resets += 1
             if self._no_hand >= self.cfg.no_hand_frames or not self._seg:
                 self.state = "resting" if f.has_hands else "no_hands"
             self._prev = None

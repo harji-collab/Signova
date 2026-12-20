@@ -11,7 +11,7 @@ import sys
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import select
 
@@ -23,6 +23,9 @@ from ..core.config import REPO_ROOT, Settings
 from ..core.errors import AppError, ConflictError, NotFoundError
 from ..db.database import Database
 from ..db.models import TrainingJob
+
+if TYPE_CHECKING:
+    from .image_datasets import ImageDatasetService
 
 log = logging.getLogger("signova.training")
 
@@ -49,12 +52,13 @@ def readiness(stats: dict, vocabulary: Vocabulary, kind: str, min_per_class: int
 
 class TrainingService:
     def __init__(self, db: Database, settings: Settings, datasets: DatasetStore, vocabulary: Vocabulary,
-                 registry: ModelRegistry):
+                 registry: ModelRegistry, image_datasets: "ImageDatasetService | None" = None):
         self.db = db
         self.settings = settings
         self.datasets = datasets
         self.vocabulary = vocabulary
         self.registry = registry
+        self.image_datasets = image_datasets
         self._proc: subprocess.Popen | None = None
         self._job_id: str | None = None
         self._lock = threading.Lock()
@@ -88,8 +92,20 @@ class TrainingService:
         }
 
     # ---- lifecycle ------------------------------------------------------------------------------
+    def active_image_dataset(self) -> str | None:
+        """Image dataset used by the running job (so it cannot be deleted underneath it)."""
+        with self._lock:
+            if self._proc is None or self._proc.poll() is not None:
+                return None
+            job_id = self._job_id
+        with self.db.session() as s:
+            j = s.get(TrainingJob, job_id)
+            return (j.params or {}).get("image_dataset") if j else None
+
     def start(self, req: dict[str, Any]) -> dict:
         self.poll()
+        if req.get("source") == "images":
+            return self._start_images(req)
         with self._lock:
             if self._proc is not None and self._proc.poll() is None:
                 raise ConflictError("a training job is already running", code="TRAINING_IN_PROGRESS",
@@ -128,24 +144,74 @@ class TrainingService:
                 "--batch-size", str(req["batch_size"]),
                 "--augment-copies", str(req["augment_copies"] if req["augment"] else 0),
                 "--min-per-class", str(req["min_samples_per_class"]),
+                "--patience", str(req.get("patience", 15)),
                 "--device", req["device"],
             ]
             if not self.vocabulary.strict:
                 cmd.append("--allow-unvalidated")
-            log_fh = open(run / "train.log", "a", encoding="utf-8")
-            try:
-                self._proc = subprocess.Popen(
-                    cmd, cwd=str(REPO_ROOT), stdout=log_fh, stderr=subprocess.STDOUT,
-                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-                )
-            finally:
-                log_fh.close()
-            self._job_id = job_id
-            with self.db.session() as s:
-                job = TrainingJob(id=job_id, kind=kind, dataset_version=dv, params=dict(req), status="running")
-                s.add(job)
-                s.flush()
-                return self._job_out(job)
+            return self._launch(job_id, kind, dv, cmd, req)
+
+    def _start_images(self, req: dict[str, Any]) -> dict:
+        """Static MLP on an imported image dataset (ml.training.train_isl_landmarks)."""
+        if self.image_datasets is None:
+            raise AppError("image datasets are not available", code="NOT_CONFIGURED")
+        dataset_id = req["image_dataset"]
+        if self.image_datasets.running_id() == dataset_id:
+            raise ConflictError("this dataset is still being imported", code="IMPORT_IN_PROGRESS")
+        ready = self.image_datasets.readiness(dataset_id, req["min_samples_per_class"])
+        if not ready["ready"]:
+            raise AppError("image dataset is not ready for training", code="DATASET_NOT_READY",
+                           status_code=422, details=ready)
+        with self._lock:
+            if self._proc is not None and self._proc.poll() is None:
+                raise ConflictError("a training job is already running", code="TRAINING_IN_PROGRESS",
+                                    details={"job_id": self._job_id})
+            version = self.registry.next_version("static")
+            ts = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+            job_id = f"static-v{version:03d}-img-{ts}"
+            run = self._run_dir(job_id)
+            run.mkdir(parents=True, exist_ok=True)
+            python = self.settings.training_python or sys.executable
+            cmd = [
+                python, "-m", "ml.training.train_isl_landmarks",
+                "--work", str(self.image_datasets.work_dir(dataset_id)),
+                "--dataset-id", dataset_id,
+                "--models-dir", str(self.registry.models_dir),
+                "--vocabulary", str(self.vocabulary.path),
+                "--model-id", job_id,
+                "--epochs", str(req["epochs"]),
+                "--patience", str(req.get("patience", 15)),
+                "--seed", str(req["seed"]),
+                "--lr", str(req["learning_rate"]),
+                "--batch-size", str(req["batch_size"]),
+                "--aug-copies", str(req["augment_copies"] if req["augment"] else 0),
+                "--min-per-class", str(req["min_samples_per_class"]),
+                "--device", req["device"],
+                # recorded studio samples of the same signs = a signer-independent test set
+                "--samples-dir", str(self.settings.dataset_dir),
+            ]
+            if not self.vocabulary.strict:
+                cmd.append("--allow-unvalidated")
+            return self._launch(job_id, "static", f"images:{dataset_id}", cmd, req)
+
+    def _launch(self, job_id: str, kind: str, dataset_version: str, cmd: list[str], req: dict[str, Any]) -> dict:
+        """Start the training subprocess and record the job (caller holds self._lock)."""
+        run = self._run_dir(job_id)
+        log_fh = open(run / "train.log", "a", encoding="utf-8")
+        try:
+            self._proc = subprocess.Popen(
+                cmd, cwd=str(REPO_ROOT), stdout=log_fh, stderr=subprocess.STDOUT,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+        finally:
+            log_fh.close()
+        self._job_id = job_id
+        with self.db.session() as s:
+            job = TrainingJob(id=job_id, kind=kind, dataset_version=dataset_version, params=dict(req),
+                              status="running")
+            s.add(job)
+            s.flush()
+            return self._job_out(job)
 
     def poll(self) -> None:
         with self._lock:

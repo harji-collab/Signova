@@ -90,6 +90,10 @@ def fit_temperature(logits: np.ndarray, y: np.ndarray) -> float:
 
     grid = np.exp(np.linspace(np.log(0.05), np.log(10.0), 200))
     best = min(grid, key=nll)
+    if best <= grid[2]:
+        # NLL still falling at the lower edge: validation is perfectly separated, so T is not
+        # identifiable and minimizing NLL would sharpen probabilities without limit. Keep T=1.
+        return 1.0
     fine = np.linspace(best * 0.9, best * 1.1, 41)
     return float(round(min(fine, key=nll), 4))
 
@@ -249,6 +253,7 @@ def run(args: argparse.Namespace, kind: str) -> int:
         registry.register(model_id, kind, version_n, {  # type: ignore[arg-type]
             "dataset_version": ds.version, "labels": ds.labels, "feature_fingerprint": cfg.fingerprint(),
             "onnx_size_bytes": onnx_info["size_bytes"], "latency_ms_mean": latency["mean"], "temperature": T,
+            "source": "samples",
             "metrics": {"accuracy": report["metrics"]["accuracy"], "macro_f1": report["metrics"]["macro_f1"],
                         "macro_precision": report["metrics"]["macro_precision"],
                         "macro_recall": report["metrics"]["macro_recall"],

@@ -1,4 +1,4 @@
-# SIGNOVA API Contract (v0.2.0)
+# SIGNOVA API Contract (v0.4.0)
 
 This is the frontend integration contract. The backend implements it in `backend/app/api/*` with
 schemas in `backend/app/schemas/*`. The frontend mirrors these in `frontend/src/lib/types.ts`.
@@ -99,10 +99,12 @@ probe has a 3 s timeout and is cached for 15 s.
 | Method | Path | Body | Response |
 |---|---|---|---|
 | GET | `/api/vocabulary` | | `VocabularyResponse {name, sign_language:"ISL", version, notice, strict_mode, summary{total, validated, unvalidated, rejected, usable, strict_mode}, entries: VocabularyEntry[]}` |
-| POST | `/api/vocabulary` | `AddSignRequest {gloss, english, tamil?, english_synonyms[], tamil_synonyms[], category?}` | `201 VocabularyEntry` (starts `unvalidated`) |
+| POST | `/api/vocabulary` | `AddSignRequest {gloss, english, tamil?, english_synonyms[], tamil_synonyms[], category?, speech?}` | `201 VocabularyEntry` (starts `unvalidated`) |
 | POST | `/api/vocabulary/{gloss}/validation` | `ValidateSignRequest {status: validated\|unvalidated\|rejected, validated_by, reference, notes?, motion?: static\|dynamic, hands?: one\|two, uses_face?}` | `VocabularyEntry`. `validated` **requires** `validated_by` + `reference` (422 otherwise). |
 
-`VocabularyEntry = {gloss, english, tamil, english_synonyms[], tamil_synonyms[], category, motion, hands, uses_face, validation{status, validated_by, reference, validated_at, notes}, usable, sample_count, validated_asset_count}`.
+`VocabularyEntry = {gloss, english, tamil, english_synonyms[], tamil_synonyms[], category, motion, hands, uses_face, speech, validation{status, validated_by, reference, validated_at, notes}, usable, sample_count, validated_asset_count}`.
+
+`speech` (string or null, ≤120 chars) is the exact English sentence Sign to Voice speaks when the sign is recognised, e.g. `HELLO` → `"Hello"`, `THANK_YOU` → `"Thank you"`, `NEED_WATER` → `"I need water"`. It is only used while the entry is usable (validated); `null` means the sign is never spoken on its own.
 
 In strict mode (the default), only `usable: true` entries can be recorded, recognized, typed into the sentence buffer or rendered as signs.
 
@@ -126,11 +128,25 @@ Prediction = { status: "accepted"|"uncertain"|"unknown"|"no_hands"|"model_unavai
 ModelKindState = { kind, state: "deployed"|"untrained"|"load_error", deployed: ModelVersion|null, detail, setup_steps[] }
 ModelVersion = { id, kind, version, status: "candidate"|"deployed"|"archived"|"failed", created_at, dataset_version,
   labels[], feature_fingerprint, onnx_size_bytes, latency_ms_mean, temperature,
-  metrics: {accuracy, macro_f1, macro_precision, macro_recall, signer_independent, test_samples}, deployed_at, notes }
+  metrics: {accuracy, macro_f1, macro_precision, macro_recall, signer_independent, test_samples}, deployed_at, notes,
+  source?: "samples"|"images", image_dataset?: string }
 EvaluationMetrics = { model_id, kind, dataset_version, generated_at, split{strategy, signer_independent, sizes, signers},
-  metrics{accuracy, macro_precision, macro_recall, macro_f1, weighted_f1, ece_uncalibrated, ece_calibrated, temperature, ...},
+  metrics{accuracy, macro_precision, macro_recall, macro_f1, weighted_f1, ece_uncalibrated, ece_calibrated, temperature,
+          end_to_end_accuracy?, ...},
   per_class: {label, precision, recall, f1, support}[], confusion_matrix: {labels[], matrix[][]},
-  model_size_bytes, latency_ms: {mean, p50, p95, runs, provider}, comparison: object|null, warnings[] }
+  model_size_bytes, latency_ms: {mean, p50, p95, runs, provider}, comparison: object|null, warnings[],
+  training_history: EpochRecord[], training_seconds?, excluded_classes: string[],
+  live_decision_rule?: {with_ood_gate, without_ood_gate: {samples, accepted_rate, accepted_precision, uncertain_rate,
+                        rejected_rate, wrong_and_accepted_rate, rejection_reasons?}, rule, engine?},
+  external_domain_shift?: object /* other-source images, external_dev half only; sealed_half.evaluated is false;
+                                    possible_convention_conflicts[] */,
+  incomplete_two_hand_detections?: object /* real one-hand views of two-handed signs: the right outcome is a rejection */,
+  robustness?: object /* as_captured, mirrored, roll_±15/30deg, yaw_±30deg: {accuracy, gate_accepts} */,
+  recorded_signers?: object /* recorded Training Studio samples: signer-independent check, or {evaluated: false} */,
+  unknown_sign_rejection?: object /* none_class (_NONE learned from one-hand views) and ood_gate description */,
+  augmentation?: object /* profile and parameters */ }
+EpochRecord = { epoch, train_loss, val_loss, train_accuracy, val_accuracy, val_macro_precision?, val_macro_recall?,
+  val_macro_f1?, val_none_recall? }
 ```
 
 **Decision semantics:** `accepted` means p ≥ 0.85 and margin ≥ 0.20. `uncertain` means p ≥ 0.55
@@ -149,7 +165,7 @@ signers (optimistic)".
 | GET | `/api/datasets/statistics?min_samples_per_class=10` | | `DatasetStatistics {total_samples, by_kind, signers[], labels{GLOSS:{static, dynamic, total, signers[]}}, imbalance_ratio, versions[], readiness{static, dynamic: {ready, trainable_labels[], reasons[]}}, warnings[], min_samples_per_class}` |
 | GET | `/api/datasets/versions` | | `DatasetVersion[] {version:"v0001", created_at, note, n_samples, label_counts}` |
 | POST | `/api/datasets/versions` | `{note?, labels?}` | `201 DatasetVersion` (immutable snapshot) |
-| POST | `/api/training/start` | `TrainingStartRequest {kind, dataset_version: "new"\|"latest"\|"vNNNN" = "new", epochs=60, seed=42, learning_rate=1e-3, batch_size=64, augment=true, augment_copies=4, min_samples_per_class=10, device: cpu\|cuda\|auto}` | `202 TrainingJob`. 422 `DATASET_NOT_READY`, 409 `TRAINING_IN_PROGRESS`. |
+| POST | `/api/training/start` | `TrainingStartRequest {kind, source: "samples"\|"images" = "samples", image_dataset?, dataset_version: "new"\|"latest"\|"vNNNN" = "new", epochs=60, patience=15, seed=42, learning_rate=1e-3, batch_size=64, augment=true, augment_copies=4, min_samples_per_class=10, device: cpu\|cuda\|auto}`. `source="images"` needs `kind="static"` and an `image_dataset` id (422 otherwise); `dataset_version` is ignored for images. | `202 TrainingJob` (`dataset_version` is `"images:<id>"` for image jobs). 422 `DATASET_NOT_READY` (details = readiness), 404 unknown image dataset, 409 `TRAINING_IN_PROGRESS` / `IMPORT_IN_PROGRESS`. |
 | GET | `/api/training/status` | | `{active: TrainingJob\|null, recent: TrainingJob[]}`. Poll every 1–2 s while `active`. |
 | GET | `/api/training/jobs/{id}` | | `TrainingJob` |
 | POST | `/api/training/cancel` | | `TrainingJob` (status `cancelled`) |
@@ -158,13 +174,60 @@ signers (optimistic)".
 TrainingJob = { id, kind, dataset_version, status: "queued"|"running"|"succeeded"|"failed"|"cancelled", params, created_at,
   finished_at, model_id, error,
   progress: { phase: "loading"|"training"|"calibrating"|"evaluating"|"exporting"|"done"|"failed", epoch, epochs, message,
-              history: {epoch, train_loss, val_loss, train_accuracy, val_accuracy}[], best_val_accuracy },
+              history: {epoch, train_loss, val_loss, train_accuracy, val_accuracy,
+                        val_macro_precision?, val_macro_recall?, val_macro_f1?}[], best_val_accuracy },
   log_tail: string[] }
 ```
 
 A successful job registers a **candidate**. It is never deployed automatically. Show its
 evaluation, including the comparison with the currently deployed model, then let the user call
-`deploy`.
+`deploy`. Image-dataset jobs also report validation macro precision / recall / F1 per epoch.
+
+#### 3.4.1 Imported image datasets (bulk import → MediaPipe landmarks → static MLP)
+
+The backend reads a **local folder** (the API listens on 127.0.0.1, so the path is on the user's own
+computer) with one sub-folder per sign; optional `<sign>/<signer>/` sub-folders or a `signers.csv`
+(`path,signer`) enable a signer-independent split. Images are never copied, modified or uploaded; only
+landmarks, hashes, 16×16 thumbnails (for the leakage check) and reports are stored under
+`data/image_datasets/<id>/`. Folder → gloss: explicit `mapping` › `_NONE` (reserved non-sign) › one letter /
+digit (`FS_A`, `NUM_7`) › gloss id › English word or synonym in the Sign Dictionary. Folders that match nothing
+are skipped and reported (or added as **unvalidated** entries with `add_missing_signs`). Only validated signs
+are trained (strict mode).
+
+| Method | Path | Body / Query | Response |
+|---|---|---|---|
+| POST | `/api/datasets/images/import` | `ImageImportRequest {root_path (absolute), name?, mapping?: {folder: GLOSS}, add_missing_signs=false, min_detection_confidence=0.3, upscale_to=0, split_strategy: auto\|signer\|sequence\|group = auto, seed=42, workers?}` | `202 ImageDataset` (status `running`). 422 `INVALID_PATH`; 422 `IMPORT_REJECTED` with `details.classes` (per-folder mapping and reason) when no folder maps to a sign; 409 `IMPORT_IN_PROGRESS`. |
+| GET | `/api/datasets/images?min_samples_per_class=10` | | `ImageDataset[]`, newest first. Poll every 1–2 s while one is `running`. |
+| GET | `/api/datasets/images/{id}?min_samples_per_class=10` | | `ImageDataset` |
+| GET | `/api/datasets/images/{id}/rejected?category&limit=100&offset=0` | | `{items: {path, folder, gloss, category, severity: "rejected"\|"flagged", reason}[], total, by_category}` |
+| POST | `/api/datasets/images/{id}/cancel` | | `ImageDataset` (status `cancelled`); stops the importer and its MediaPipe workers |
+| DELETE | `/api/datasets/images/{id}` | | `{ok, message}`. Deletes derived data only. 409 while importing or training on it. |
+
+```ts
+ImageDataset = { id, name, root, status: "running"|"succeeded"|"failed"|"cancelled"|"interrupted", created_at, finished_at,
+  progress: { phase: "queued"|"scanning"|"analyzing"|"extracting"|"splitting"|"reporting"|"done"|"failed",
+              message, done, total, percent },
+  settings, unmapped_folders: string[], warnings: string[], error, log_tail: string[],
+  classes: { folder, gloss|null, english, mapping_source, usable, added_to_dictionary, reason, images, signer_dirs[],
+             accepted_images, hands_detected, no_hand, incomplete, complete, two_hand_rate, hands: "one"|"two",
+             signers[], split: {train, val, test, external} }[],
+  totals: { files_scanned, images, skipped_files, invalid_images, duplicates_removed, label_conflicts, accepted_images,
+            hands_detected, no_hand_detected, extraction_errors, incomplete_detections, usable_for_training,
+            landmarks_reused_from_cache },
+  split: { strategy: "signer_holdout"|"frame_blocks"|"near_duplicate_groups", method, signer_independent, signers?,
+           counts, fallback_reasons[], leakage_check: { definition, test_near_duplicate_of_train_fraction,
+           random_split_baseline_fraction, ... } } | null,
+  readiness: { ready, trainable_labels[], reasons[] } }
+```
+
+Rejection categories: `rejected` = never used (`not_image`, `too_deep`, `invalid_image`, `too_small`,
+`duplicate`, `label_conflict`); `flagged` = kept out of training but counted as errors in end-to-end test
+accuracy (`no_hand`, `incomplete` = one hand of a two-handed sign, `extraction_error`).
+
+A finished image model's run folder contains `model.onnx` (labels also embedded as ONNX metadata
+`signova_labels`), `labels.json` (index → gloss, English, source folders, input/output spec, temperature,
+rejection rule), `ood.npz`, `metadata.json` and `evaluation.json`. `ModelVersion` gains
+`source: "samples"|"images"` and `image_dataset`.
 
 ### 3.5 Translation (Modules 2 and 4)
 
@@ -257,9 +320,11 @@ UserProfile = { id, display_name, dominant_hand: "right"|"left", preferred_langu
 
 ---
 
-## 4. WebSocket `/ws/recognition?user_id=local&aspect=1.3333`
+## 4. WebSocket `/ws/recognition?user_id=local&aspect=1.3333&speak=1`
 
 `aspect` (optional, 0.2–5) is the camera **width / height** of the unmirrored video the landmarks come from (`video.videoWidth / video.videoHeight`). MediaPipe normalises x and y separately, so the hands-reference features need it to recover true geometry. Default: `SIGNOVA_CAMERA_ASPECT` (4/3, i.e. 640×480). An out-of-range value closes the socket with **4400**. It can also be changed later with `configure`.
+
+`speak=1` (optional) turns on **automatic speech** for this session: the server sends `speak` messages (§4.3). Without it the server never sends them, so older clients are unaffected. It can be switched later with `configure{auto_speak}`.
 
 One JSON object per message, in both directions. Use `RecognitionSocket` (`frontend/src/lib/recognitionSocket.ts`).
 
@@ -284,7 +349,7 @@ One JSON object per message, in both directions. Use `RecognitionSocket` (`front
 | `buffer` | `op: delete, token_id` | |
 | `buffer` | `op: replace, token_id, gloss` | gloss must be usable |
 | `buffer` | `op: insert, index, gloss` / `op: append, gloss` | typed tokens (`source:"typed"`) |
-| `configure` | `camera_aspect: number (0.2–5)` | updates the camera aspect for this session; server replies `configured{camera_aspect}` (or `error{INVALID_REQUEST}`) |
+| `configure` | `camera_aspect?: number (0.2–5)`, `auto_speak?: boolean` | updates the camera aspect and/or automatic speech for this session; server replies `configured{camera_aspect, auto_speak}` (or `error{INVALID_REQUEST}`) |
 | `reset` | | resets segmentation state |
 | `get_state` | | server replies with `session` |
 | `ping` | `t?` | server replies `pong{t}` |
@@ -293,7 +358,7 @@ One JSON object per message, in both directions. Use `RecognitionSocket` (`front
 
 | type | fields |
 |---|---|
-| `session` | `session_id, user_id, models{static, dynamic: {state, model_id?, labels?}}, buffer: BufferSnapshot, candidates: Candidate[]` |
+| `session` | `session_id, user_id, models{static, dynamic: {state, model_id?, labels?}}, buffer: BufferSnapshot, candidates: Candidate[], auto_speak` |
 | `status` | `status: {state: no_hands\|tracking\|holding\|moving\|resting, hands: ("left"\|"right")[], fps, frames_received, frames_dropped, inference_count, models}`. Sent on state change and at most every 250 ms. |
 | `prediction` | `prediction: Prediction`, plus `token_id` when `accepted` (already appended to the buffer), or `candidate: Candidate` when `uncertain` |
 | `buffer` | `buffer: BufferSnapshot {tokens: BufferToken[], text_preview, can_undo}` |
@@ -301,11 +366,12 @@ One JSON object per message, in both directions. Use `RecognitionSocket` (`front
 | `correction_recorded_locally` | `predicted, corrected, token_id, hint`. The UI may offer to submit `POST /api/feedback` (with explicit consent). |
 | `notice` | `code, message` |
 | `error` | `code: INVALID_JSON\|INVALID_FRAME\|PAYLOAD_TOO_LARGE\|UNKNOWN_MESSAGE\|NOT_FOUND\|INVALID_REQUEST\|PROCESSING_ERROR, message` |
-| `configured` | `camera_aspect` |
+| `configured` | `camera_aspect, auto_speak` |
+| `speak` | `utterance_id, text, gloss, token_ids[], language` — only while automatic speech is on. Play `text` once per `utterance_id`, queued behind any speech already playing (`enqueueSpeech()`). See "Automatic speech" below. |
 | `pong` | `t` |
 | `closing` | `code, reason` (sent just before a server-side close) |
 
-`BufferToken = {id, gloss, source: recognized|confirmed|corrected|typed, confidence, created_at, kind: sign|letter|digit|space, display}`.
+`BufferToken = {id, gloss, source: recognized|confirmed|corrected|typed|auto, confidence, created_at, kind: sign|letter|digit|space, display}`. `auto` is the `_SPACE` word break the server adds when the hands are lowered after a signed fingerspelled word (Undo removes it).
 `display` is the character for letter/digit tokens (`FS_A` → `A`, `NUM_4` → `4`), `" "` for `_SPACE`, and the gloss for word signs. `text_preview` joins consecutive letters/digits into words (`FS_A FS_N FS_U _SPACE NUM_4 NUM_2` → `ANU 42`).
 
 **Alphabet & number glosses.** The deployed ISL image-dataset model recognises 35 static hand-shapes: `FS_A`…`FS_Z` and `NUM_1`…`NUM_9` (no `NUM_0`). They are ordinary glosses everywhere (vocabulary, buffer, `gloss-to-text`); `_SPACE` is accepted by `gloss-to-text` as a word separator, and spelled runs are rendered exactly (the LLM may not alter them). This is fingerspelling/number recognition, **not** general ISL sentence translation.
@@ -318,15 +384,36 @@ recognized". It never adds a token.
 
 Static predictions pass extra safety guards before a token is emitted (`reason` explains which one fired): `hand shape unlike any trained sign (distance … > …)` (Mahalanobis unknown-sign gate → `unknown`), `<GLOSS> is a two-handed sign but only one hand is visible` (→ `unknown`), and `prediction unstable during the hold (…% agreement)` (→ `uncertain`). Hold duration and agreement are set by `SIGNOVA_STATIC_HOLD_FRAMES`, `SIGNOVA_STATIC_HOLD_MS` and `SIGNOVA_MIN_AGREEMENT`; a sign is emitted only once per hold and repeats need the hand to change or `SIGNOVA_DUPLICATE_WINDOW_MS` to pass.
 
+**Automatic speech** (`speak=1`). The server decides what is said; each `speak` message is said once:
+
+* a recognised or user-confirmed sign whose vocabulary entry has `speech` is spoken immediately (`gloss` set);
+* fingerspelled letters/digits are spoken as one word when the word is complete: the hands are lowered (no hands for `SIGNOVA_NO_HAND_FRAMES` frames, default 4), `buffer op: space`, or a word sign follows (`gloss: null`, `text` like `"Hi"` or `"25"`);
+* uncertain predictions are only spoken after `confirm`; typed tokens are never spoken;
+* no repeats: a token is spoken at most once, and the same `text` again within `SIGNOVA_SPEECH_REPEAT_MS` (default 3000) is not spoken unless the hands were lowered in between.
+
 ### 4.4 Typical flows
 
-* **Sign → voice:** stream frames → `accepted` tokens appear in `buffer` → user resolves `candidates` → `POST /api/translation/gloss-to-text` with `buffer.tokens.map(t => t.gloss)` → speak `text` with `speechSynthesis` (the `speak()` helper).
+* **Sign → voice:** connect with `speak=1` → stream frames → `accepted` tokens appear in `buffer` and `speak` messages are played as they arrive → user resolves `candidates` → optionally `POST /api/translation/gloss-to-text` with `buffer.tokens.map(t => t.gloss)` → speak `text` with `speechSynthesis` (the `speak()` helper).
 * **Voice → sign:** record with `AudioRecorder` → `POST /api/speech/transcribe` → user can edit the text → `POST /api/translation/text-to-gloss` → play `playback.items` with prev/next/replay/speed controls.
 * **Training:** `GET /api/vocabulary` (usable signs) → record with `useLandmarkStream` → `POST /api/datasets/samples` → `GET /api/datasets/statistics` (readiness) → `POST /api/training/start` → poll `/api/training/status` → `GET /api/evaluation/metrics?model_id=` → `POST /api/models/{id}/deploy`.
+* **Image dataset:** `POST /api/datasets/images/import` → poll `GET /api/datasets/images` → review `classes`, `warnings`, `/rejected` → validate signs in the Sign Dictionary if `readiness.reasons` asks → `POST /api/training/start {kind:"static", source:"images", image_dataset}` → poll `/api/training/status` → `GET /api/evaluation/metrics?model_id=` → `POST /api/models/{id}/deploy`.
 
 ---
 
 ## 5. Changelog
 
 * **0.1.0:** initial contract.
+* **0.4.0:** automatic speech in Sign to Voice: WS `?speak=1`, `configure{auto_speak}`, `configured.auto_speak`,
+  `session.auto_speak`, new server message `speak`, `BufferToken.source: "auto"` (word break after lowered hands);
+  `VocabularyEntry.speech` / `AddSignRequest.speech`. New vocabulary entry `NEED_WATER` (phrase, unvalidated).
+* **0.3.1:** external-set audit corrections. New optional `EvaluationMetrics` fields: `incomplete_two_hand_detections`,
+  `robustness`, `recorded_signers`, `unknown_sign_rejection`, `augmentation`; `live_decision_rule.engine` and
+  `rejection_reasons`; `EpochRecord.val_none_recall`. Image-trained static models may end with a `_NONE` label
+  (one hand of a two-handed sign), which is never emitted as a sign. A `_NONE` prediction counts as a miss and is
+  not averaged into macro scores unless the test set contains `_NONE` images.
+* **0.3.0:** bulk image-dataset import (`/api/datasets/images/*`); `TrainingStartRequest.source`, `image_dataset`,
+  `patience`; per-epoch `val_macro_precision/recall/f1`; `EvaluationMetrics.training_history`, `training_seconds`,
+  `live_decision_rule`, `external_domain_shift`, `excluded_classes`; `ModelVersion.source`, `image_dataset`.
+  Macro precision/recall/F1 now average only classes present in the test set or predicted (untested classes
+  are listed in `warnings`); temperature scaling keeps T=1 when validation is perfectly separated.
 * **0.2.0:** ISL alphabet/number model: `FS_*`/`NUM_*` glosses, `_SPACE`, buffer `op: space`, `BufferToken.kind/display`, WS `?aspect=` + `configure`/`configured`, `PredictRequest.camera_aspect`, static safety-guard reasons, image models hidden from model endpoints.

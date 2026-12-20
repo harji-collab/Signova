@@ -19,6 +19,12 @@ Per-frame features (canonicalized so the DOMINANT hand is always in slot 0):
 Missing parts are zero-filled and flagged by their presence feature, never interpolated
 into fake landmarks.
 
+FeatureConfig(aspect_correct=True) (body reference): x and z of every landmark are first
+multiplied by the image aspect ratio (width / height, seq.meta["aspect"]), exactly like the
+hands-only reference does. MediaPipe normalises x by width and y by height, so without this a
+16:9 video and a 4:3 webcam give the same movement different shapes. Used by the dynamic
+expression models (HELLO / THANK_YOU / NEED_WATER), which mix imported videos and webcam takes.
+
 HANDS-ONLY reference frame (FeatureConfig(reference="hands")) - for models trained on data
 without a visible body (e.g. close-up hand photographs). Nothing depends on pose or face, so
 the same features are computed for a cropped training image and a full webcam frame:
@@ -74,6 +80,7 @@ class FeatureConfig:
     include_velocity: bool = True      # append temporal derivatives of hand features
     static_window: int = 8             # frames averaged for one static prediction
     reference: Reference = "body"      # "hands": hands-only features (see module docstring)
+    aspect_correct: bool = False       # body reference: undo per-axis normalisation (module docstring)
 
     @property
     def frame_dim(self) -> int:
@@ -98,6 +105,8 @@ class FeatureConfig:
         d = asdict(self)
         if self.reference == "body":
             d.pop("reference")  # keeps fingerprints of body-reference models unchanged
+        if not self.aspect_correct:
+            d.pop("aspect_correct")  # same: models trained before the option keep their fingerprint
         d["schema_version"] = FEATURE_SCHEMA_VERSION
         return d
 
@@ -172,6 +181,21 @@ def _aspect(seq: LandmarkSequence) -> np.ndarray:
     return a
 
 
+def aspect_corrected(seq: LandmarkSequence) -> LandmarkSequence:
+    """Copy of `seq` with x and z of hands, pose and face multiplied by the image aspect ratio.
+
+    Afterwards one unit is the image height on both axes, so geometry is the same for any
+    camera or video shape. Absent parts stay zero.
+    """
+    asp = _aspect(seq)
+    out = seq.slice(0, len(seq))
+    for arr in (out.left_hand, out.right_hand, out.pose, out.face):
+        arr[..., 0] *= asp.reshape((-1,) + (1,) * (arr.ndim - 2))
+        arr[..., 2] *= asp.reshape((-1,) + (1,) * (arr.ndim - 2))
+    out.meta["aspect"] = 1.0
+    return out
+
+
 def _hands_frame_features(seq: LandmarkSequence) -> np.ndarray:
     T = len(seq)
     asp = _aspect(seq)[:, None, None]
@@ -226,6 +250,8 @@ def frame_features(seq: LandmarkSequence, cfg: FeatureConfig) -> np.ndarray:
         feats = _hands_frame_features(seq)
         assert feats.shape[1] == cfg.frame_dim, (feats.shape, cfg.frame_dim)
         return feats
+    if cfg.aspect_correct:
+        seq = aspect_corrected(seq)
     anchor, scale = _body_frame(seq)
     dom_present = seq.present[:, PRESENT_RIGHT]
     non_present = seq.present[:, PRESENT_LEFT]

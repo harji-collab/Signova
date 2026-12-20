@@ -19,7 +19,9 @@ from .models import build_model
 OPSET = 17
 
 
-def export(model: torch.nn.Module, kind: str, cfg: FeatureConfig, out_path: Path) -> dict:
+def export(model: torch.nn.Module, kind: str, cfg: FeatureConfig, out_path: Path,
+           metadata: dict[str, str] | None = None) -> dict:
+    """Export + verify. `metadata` (e.g. the class-label mapping) is embedded as ONNX metadata_props."""
     model = model.cpu().eval()
     if kind == "static":
         dummy = torch.randn(2, cfg.static_dim)
@@ -33,7 +35,11 @@ def export(model: torch.nn.Module, kind: str, cfg: FeatureConfig, out_path: Path
     import onnx
     import onnxruntime as ort
 
-    onnx.checker.check_model(onnx.load(str(out_path)))
+    proto = onnx.load(str(out_path))
+    if metadata:
+        onnx.helper.set_model_props(proto, {str(k): str(v) for k, v in metadata.items()})
+        onnx.save(proto, str(out_path))
+    onnx.checker.check_model(proto)
     sess = ort.InferenceSession(str(out_path), providers=["CPUExecutionProvider"])
     probe = dummy if kind == "static" else torch.randn(3, cfg.sequence_length, cfg.dynamic_dim)
     with torch.no_grad():

@@ -6,6 +6,8 @@ export type SocketState = "connecting" | "open" | "reconnecting" | "closed" | "s
 export interface RecognitionSocketOptions {
   userId?: string;
   url?: string;
+  /** Extra query parameters, e.g. { speak: "1" } to receive automatic-speech messages. */
+  params?: Record<string, string>;
   onMessage: (m: ServerMessage) => void;
   onState?: (s: SocketState, info?: string) => void;
   maxBufferedBytes?: number; // frames are dropped (not queued) while the socket buffer exceeds this
@@ -26,7 +28,8 @@ export class RecognitionSocket {
     if (this.opts.url) return this.opts.url;
     const proto = location.protocol === "https:" ? "wss" : "ws";
     const base = (import.meta.env.VITE_API_BASE as string | undefined)?.replace(/^http/, "ws") || `${proto}://${location.host}`;
-    return `${base}/ws/recognition?user_id=${encodeURIComponent(this.opts.userId ?? "local")}`;
+    const query = new URLSearchParams({ ...(this.opts.params ?? {}), user_id: this.opts.userId ?? "local" });
+    return `${base}/ws/recognition?${query.toString()}`;
   }
 
   connect() {

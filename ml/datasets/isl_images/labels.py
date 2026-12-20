@@ -14,6 +14,7 @@ from ml.vocabulary import char_of
 
 ROOT = Path(__file__).resolve().parents[3]
 WORK_DIR = ROOT / "data" / "isl_images"          # git-ignored (data/)
+IMPORTS_DIR = ROOT / "data" / "image_datasets"  # datasets imported via the Training Studio / importer CLI
 REPORT_DIR = ROOT / "docs" / "reports" / "isl_images"
 
 _LETTER = re.compile(r"^[A-Z]$")

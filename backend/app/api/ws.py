@@ -40,7 +40,9 @@ async def ws_recognition(ws: WebSocket):
         threshold_offset=profile.threshold_offset, camera_aspect=aspect,
     )
     session = RecognitionSession(engine, user_id, svc.vocabulary.is_usable, svc.models.info(),
-                                 settings.status_interval_ms)
+                                 settings.status_interval_ms, speech_for=svc.vocabulary.speech_for,
+                                 auto_speak=ws.query_params.get("speak") == "1",
+                                 speech_repeat_ms=settings.speech_repeat_ms)
     send_lock = asyncio.Lock()
     closed = asyncio.Event()
 

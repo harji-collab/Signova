@@ -4,6 +4,8 @@ from __future__ import annotations
 import numpy as np
 from sklearn.metrics import accuracy_score, confusion_matrix, precision_recall_fscore_support
 
+from ml.vocabulary import NONE_LABEL
+
 
 def expected_calibration_error(probs: np.ndarray, y: np.ndarray, n_bins: int = 10) -> float:
     if len(y) == 0:
@@ -22,8 +24,14 @@ def expected_calibration_error(probs: np.ndarray, y: np.ndarray, n_bins: int = 1
 def classification_report(y_true: np.ndarray, y_pred: np.ndarray, labels: list[str]) -> dict:
     idx = list(range(len(labels)))
     p, r, f, s = precision_recall_fscore_support(y_true, y_pred, labels=idx, zero_division=0)
-    mp, mr, mf, _ = precision_recall_fscore_support(y_true, y_pred, labels=idx, average="macro", zero_division=0)
-    _, _, wf, _ = precision_recall_fscore_support(y_true, y_pred, labels=idx, average="weighted", zero_division=0)
+    # Macro averages cover classes that were tested or predicted; a class with no test samples
+    # has no measurable recall and is not averaged in as 0 (callers warn about such classes).
+    # Predicting the non-sign class (_NONE) for a sign is a rejection: it lowers that sign's recall
+    # (and accuracy), but _NONE itself is only scored when the test set contains _NONE samples.
+    true_set = set(np.asarray(y_true).tolist())
+    scored = sorted(true_set | {c for c in np.asarray(y_pred).tolist() if labels[c] != NONE_LABEL}) or idx
+    mp, mr, mf, _ = precision_recall_fscore_support(y_true, y_pred, labels=scored, average="macro", zero_division=0)
+    _, _, wf, _ = precision_recall_fscore_support(y_true, y_pred, labels=scored, average="weighted", zero_division=0)
     return {
         "metrics": {
             "accuracy": round(float(accuracy_score(y_true, y_pred)), 4) if len(y_true) else None,

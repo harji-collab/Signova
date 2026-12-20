@@ -136,6 +136,29 @@ export const api = {
   trainingStatus: () => request<T.TrainingStatusResponse>("/api/training/status"),
   cancelTraining: () => request<T.TrainingJob>("/api/training/cancel", json("POST")),
 
+  // imported image datasets (bulk import -> MediaPipe landmarks -> static MLP)
+  imageDatasets: (minSamplesPerClass = 10) =>
+    request<T.ImageDataset[]>(`/api/datasets/images?min_samples_per_class=${minSamplesPerClass}`),
+  imageDataset: (id: string, minSamplesPerClass = 10) =>
+    request<T.ImageDataset>(
+      `/api/datasets/images/${encodeURIComponent(id)}?min_samples_per_class=${minSamplesPerClass}`,
+    ),
+  importImageDataset: (body: T.ImageImportRequest) =>
+    request<T.ImageDataset>("/api/datasets/images/import", json("POST", body, 60_000)),
+  imageDatasetRejected: (id: string, params: { category?: string; limit?: number; offset?: number } = {}) => {
+    const qs = new URLSearchParams();
+    if (params.category) qs.set("category", params.category);
+    qs.set("limit", String(params.limit ?? 100));
+    qs.set("offset", String(params.offset ?? 0));
+    return request<T.RejectedImagesResponse>(
+      `/api/datasets/images/${encodeURIComponent(id)}/rejected?${qs}`,
+    );
+  },
+  cancelImageImport: (id: string) =>
+    request<T.ImageDataset>(`/api/datasets/images/${encodeURIComponent(id)}/cancel`, json("POST")),
+  deleteImageDataset: (id: string) =>
+    request<{ ok: boolean }>(`/api/datasets/images/${encodeURIComponent(id)}`, { method: "DELETE" }),
+
   // translation & speech
   glossToText: (body: T.GlossToTextRequest) =>
     request<T.GlossToTextResponse>(

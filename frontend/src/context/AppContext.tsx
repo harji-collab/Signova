@@ -45,6 +45,8 @@ export interface ClientPreferences {
   showFaceOverlay: boolean;
   speechVoiceUri: string;
   playbackSpeed: number;
+  /** Sign to Voice: speak recognised signs automatically (offline browser voice). */
+  autoSpeak: boolean;
   useLlmGlossToText: boolean;
   useLlmTextToGloss: boolean;
 }
@@ -58,6 +60,7 @@ const DEFAULT_PREFS: ClientPreferences = {
   showFaceOverlay: false,
   speechVoiceUri: "",
   playbackSpeed: 1,
+  autoSpeak: true,
   useLlmGlossToText: true,
   useLlmTextToGloss: false,
 };

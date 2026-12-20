@@ -32,7 +32,7 @@ import {
 import { useApp } from "../context/AppContext";
 import { api, ApiError } from "../lib/api";
 import { RecognitionSocket, type SocketState } from "../lib/recognitionSocket";
-import { speak, stopSpeaking } from "../lib/speech";
+import { enqueueSpeech, speak, stopSpeaking } from "../lib/speech";
 import type {
   BufferSnapshot,
   Candidate,
@@ -75,6 +75,12 @@ export default function SignToVoice() {
   const [editableOutput, setEditableOutput] = useState("");
   const [translating, setTranslating] = useState(false);
   const [manualGloss, setManualGloss] = useState("");
+  // Automatic speech: the backend decides what to say (once per recognised sign / spelled word);
+  // this page only plays each utterance once, queued, while the toggle is on.
+  const [lastSpoken, setLastSpoken] = useState<string[]>([]);
+  const spokenIds = useRef<Set<string>>(new Set());
+  const speechPrefs = useRef({ on: prefs.autoSpeak, rate: prefs.playbackSpeed, voice: prefs.speechVoiceUri });
+  speechPrefs.current = { on: prefs.autoSpeak, rate: prefs.playbackSpeed, voice: prefs.speechVoiceUri };
   const [correctionBanner, setCorrectionBanner] = useState<{
     predicted: string;
     corrected: string;
@@ -131,6 +137,16 @@ export default function SignToVoice() {
             submitted: false,
           });
           break;
+        case "speak": {
+          if (spokenIds.current.has(m.utterance_id)) break;
+          spokenIds.current.add(m.utterance_id);
+          if (spokenIds.current.size > 200) spokenIds.current = new Set([m.utterance_id]);
+          const p = speechPrefs.current;
+          if (!p.on) break;
+          enqueueSpeech(m.text, m.language, p.rate, p.voice || undefined);
+          setLastSpoken((l) => [m.text, ...l].slice(0, 3));
+          break;
+        }
         case "notice":
         case "error":
           setNotice({ code: m.code, message: m.message });
@@ -165,6 +181,7 @@ export default function SignToVoice() {
     sock.current?.close();
     const socket = new RecognitionSocket({
       userId,
+      params: { speak: "1" },
       onMessage,
       onState: (s, info) => {
         setSockState(s);
@@ -950,6 +967,15 @@ export default function SignToVoice() {
                 <Eraser className="h-3.5 w-3.5" />
                 Clear
               </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={!buffer.tokens.length || sockState !== "open"}
+                onClick={() => sock.current?.send({ type: "buffer", op: "space" })}
+                title="End the fingerspelled word (it is spoken if automatic speech is on)"
+              >
+                Space
+              </Button>
 
               <select
                 aria-label="Output language"
@@ -970,6 +996,21 @@ export default function SignToVoice() {
                 Ollama sentence
               </label>
 
+              <label
+                className="inline-flex items-center gap-1.5 text-xs text-[#8A97A8]"
+                title="Speaks each recognised sign once (offline browser voice). Fingerspelled words are spoken when you lower your hands or press Space."
+              >
+                <input
+                  type="checkbox"
+                  checked={prefs.autoSpeak}
+                  onChange={(e) => {
+                    updatePrefs({ autoSpeak: e.target.checked });
+                    if (!e.target.checked) stopSpeaking();
+                  }}
+                />
+                Speak automatically
+              </label>
+
               <Button
                 size="sm"
                 variant="mint"
@@ -985,6 +1026,13 @@ export default function SignToVoice() {
                 Confirm &amp; Translate
               </Button>
             </div>
+
+            {prefs.autoSpeak && lastSpoken.length > 0 && (
+              <p className="font-mono text-[11px] text-[#8A97A8]" aria-live="polite">
+                Spoken: <span className="text-[#63E6BE]">{lastSpoken[0]}</span>
+                {lastSpoken.length > 1 && <span> · before: {lastSpoken.slice(1).join(" · ")}</span>}
+              </p>
+            )}
 
             {/* Interpreted & Editable Output */}
             {sentence && (

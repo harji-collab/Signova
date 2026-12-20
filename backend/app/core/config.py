@@ -44,6 +44,7 @@ class Settings(BaseSettings):
     max_frame_bytes: int = 64_000            # reject oversized WS messages
     inference_interval_ms: int = 100         # min time between classifier calls per session
     status_interval_ms: int = 250            # min time between tracking status messages
+    speech_repeat_ms: int = 3000             # Sign to Voice auto-speech: same words not repeated within this
     accept_threshold: float = 0.85           # calibrated prob to auto-accept a token
     uncertain_threshold: float = 0.55        # below this -> unknown gesture (rejected)
     min_margin: float = 0.20                 # top1 - top2 margin needed to auto-accept

@@ -28,6 +28,29 @@ export function speak(
   return true;
 }
 
+/**
+ * Queue an utterance behind anything already being spoken (used by automatic Sign to Voice
+ * speech, so "Hello" is not cut off by the next recognised sign). Unlike speak() it never cancels.
+ */
+export function enqueueSpeech(
+  text: string,
+  lang: LanguageCode = "en",
+  rate = 1,
+  voiceUri?: string,
+): boolean {
+  if (typeof window === "undefined" || !("speechSynthesis" in window) || !text.trim()) return false;
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = lang === "ta" ? "ta-IN" : "en-IN";
+  u.rate = rate;
+  const voices = window.speechSynthesis.getVoices();
+  const voice =
+    (voiceUri ? voices.find((v) => v.voiceURI === voiceUri) : undefined) ??
+    voices.find((v) => v.lang.toLowerCase().startsWith(lang));
+  if (voice) u.voice = voice;
+  window.speechSynthesis.speak(u);
+  return true;
+}
+
 export function stopSpeaking() {
   if ("speechSynthesis" in window) window.speechSynthesis.cancel();
 }

@@ -17,6 +17,8 @@ import {
   Trash2,
   Video,
 } from "lucide-react";
+import { EvaluationReport } from "../components/EvaluationReport";
+import { ImageDatasetImport } from "../components/ImageDatasetImport";
 import { LandmarkCanvas } from "../components/LandmarkCanvas";
 import {
   AlertBanner,
@@ -34,6 +36,8 @@ import type {
   DatasetStatistics,
   DatasetVersion,
   EpochRecord,
+  ImageDataset,
+  KindReadiness,
   LandmarkFrame,
   ModelKind,
   ModelsResponse,
@@ -126,6 +130,10 @@ export default function TrainingStudio() {
   const [statusMsg, setStatusMsg] = useState<{ tone: "info" | "mint" | "danger" | "warning"; text: string } | null>(null);
 
   // Training config
+  const [trainSource, setTrainSource] = useState<"samples" | "images">("samples");
+  const [imageDatasets, setImageDatasets] = useState<ImageDataset[]>([]);
+  const [imageDatasetId, setImageDatasetId] = useState("");
+  const [patience, setPatience] = useState(15);
   const [trainKind, setTrainKind] = useState<ModelKind>("static");
   const [datasetVersion, setDatasetVersion] = useState("new");
   const [epochs, setEpochs] = useState(60);
@@ -157,14 +165,19 @@ export default function TrainingStudio() {
 
   const refresh = useCallback(async () => {
     try {
-      const [s, v, m, t, smp] = await Promise.all([
+      const [s, v, m, t, smp, imgs] = await Promise.all([
         api.datasetStatistics(minSamples),
         api.datasetVersions(),
         api.models(),
         api.trainingStatus(),
         api.listSamples({ label: label || undefined, limit: 60 }),
+        api.imageDatasets(minSamples).catch(() => [] as ImageDataset[]),
       ]);
       if (unmountedRef.current) return;
+      setImageDatasets(imgs);
+      setImageDatasetId((cur) =>
+        cur && imgs.some((d) => d.id === cur) ? cur : (imgs.find((d) => d.status === "succeeded")?.id ?? ""),
+      );
       setStats(s);
       setVersions(v);
       setModels(m);
@@ -292,9 +305,12 @@ export default function TrainingStudio() {
     setStatusMsg(null);
     try {
       const job = await api.startTraining({
-        kind: trainKind,
+        kind: effectiveKind,
+        source: trainSource,
+        image_dataset: trainSource === "images" ? imageDatasetId : undefined,
         dataset_version: datasetVersion,
         epochs,
+        patience,
         learning_rate: learningRate,
         batch_size: batchSize,
         min_samples_per_class: minSamples,
@@ -305,7 +321,7 @@ export default function TrainingStudio() {
       });
       setStatusMsg({
         tone: "info",
-        text: `Started ${trainKind} training job ${job.id} (${job.dataset_version}).`,
+        text: `Started ${effectiveKind} training job ${job.id} (${job.dataset_version}).`,
       });
       await refresh();
     } catch (e) {
@@ -324,6 +340,33 @@ export default function TrainingStudio() {
     }
   };
 
+  const effectiveKind: ModelKind = trainSource === "images" ? "static" : trainKind;
+  const selectedImageDataset = imageDatasets.find((d) => d.id === imageDatasetId) ?? null;
+  const readiness: KindReadiness | undefined =
+    trainSource === "images"
+      ? (selectedImageDataset?.readiness ?? {
+          ready: false,
+          trainable_labels: [],
+          reasons: ["Import an image dataset below and select it for training."],
+        })
+      : stats?.readiness[trainKind];
+
+  const chooseSource = (src: "samples" | "images") => {
+    setTrainSource(src);
+    // recommended settings for each data source (editable)
+    if (src === "images") {
+      setEpochs(100);
+      setBatchSize(128);
+      setPatience(10);
+      setAugmentCopies(2);
+    } else {
+      setEpochs(60);
+      setBatchSize(64);
+      setPatience(15);
+      setAugmentCopies(4);
+    }
+  };
+
   const activeJob = training?.active ?? null;
   const latestFinishedJob = training?.recent.find((j) => j.status !== "running" && j.status !== "queued");
   const chartJob = activeJob ?? latestFinishedJob ?? null;
@@ -337,7 +380,7 @@ export default function TrainingStudio() {
       <SectionHeader
         code="04 / DATASET & MODEL TRAINING"
         title="Training Studio"
-        subtitle="Record validated landmark samples, freeze immutable dataset versions, and train local Static MLP or Dynamic GRU ONNX classifiers."
+        subtitle="Record validated landmark samples or import a sign image dataset, freeze immutable dataset versions, and train local Static MLP or Dynamic GRU ONNX classifiers."
         actions={
           <Button variant="secondary" size="sm" onClick={() => navigate("sign-dictionary")}>
             Manage &amp; Validate Vocabulary
@@ -716,6 +759,17 @@ export default function TrainingStudio() {
         </div>
       </div>
 
+      {/* Bulk image dataset import (MediaPipe landmarks from a folder-per-sign image dataset) */}
+      <ImageDatasetImport
+        datasets={imageDatasets}
+        selectedId={trainSource === "images" ? imageDatasetId : ""}
+        onUseForTraining={(id) => {
+          setImageDatasetId(id);
+          if (trainSource !== "images") chooseSource("images");
+        }}
+        onChanged={refresh}
+      />
+
       {/* Bottom Section: Training Configuration + Live Progress & Curves */}
       <div className="grid gap-5 xl:grid-cols-12">
         {/* Training Parameters */}
@@ -728,40 +782,74 @@ export default function TrainingStudio() {
               </h2>
             </div>
             <StatusBadge
-              label={stats?.readiness[trainKind].ready ? "ready" : "not ready"}
-              tone={stats?.readiness[trainKind].ready ? "mint" : "warning"}
+              label={readiness?.ready ? "ready" : "not ready"}
+              tone={readiness?.ready ? "mint" : "warning"}
             />
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
+            <label className="space-y-1 text-xs sm:col-span-2">
+              <span className="text-[#8A97A8]">Training Data</span>
+              <select
+                value={trainSource}
+                onChange={(e) => chooseSource(e.target.value as "samples" | "images")}
+                className="w-full rounded border border-white/[0.12] bg-[#080B10] px-2.5 py-2 text-xs text-[#F4F7FB]"
+              >
+                <option value="samples">Recorded landmark samples (webcam)</option>
+                <option value="images">Imported image dataset (static signs)</option>
+              </select>
+            </label>
+
             <label className="space-y-1 text-xs">
               <span className="text-[#8A97A8]">Model Architecture</span>
               <select
-                value={trainKind}
+                value={effectiveKind}
                 onChange={(e) => setTrainKind(e.target.value as ModelKind)}
-                className="w-full rounded border border-white/[0.12] bg-[#080B10] px-2.5 py-2 text-xs text-[#F4F7FB]"
+                disabled={trainSource === "images"}
+                title={trainSource === "images" ? "Still images train the static handshape MLP only" : undefined}
+                className="w-full rounded border border-white/[0.12] bg-[#080B10] px-2.5 py-2 text-xs text-[#F4F7FB] disabled:opacity-60"
               >
                 <option value="static">Static MLP (handshape)</option>
                 <option value="dynamic">Dynamic GRU (sequence)</option>
               </select>
             </label>
 
-            <label className="space-y-1 text-xs">
-              <span className="text-[#8A97A8]">Dataset Version</span>
-              <select
-                value={datasetVersion}
-                onChange={(e) => setDatasetVersion(e.target.value)}
-                className="w-full rounded border border-white/[0.12] bg-[#080B10] px-2.5 py-2 font-mono text-xs text-[#F4F7FB]"
-              >
-                <option value="new">new (freeze current)</option>
-                <option value="latest">latest</option>
-                {versions.map((v) => (
-                  <option key={v.version} value={v.version}>
-                    {v.version} ({v.n_samples} samples)
-                  </option>
-                ))}
-              </select>
-            </label>
+            {trainSource === "images" ? (
+              <label className="space-y-1 text-xs">
+                <span className="text-[#8A97A8]">Image Dataset</span>
+                <select
+                  value={imageDatasetId}
+                  onChange={(e) => setImageDatasetId(e.target.value)}
+                  className="w-full rounded border border-white/[0.12] bg-[#080B10] px-2.5 py-2 font-mono text-xs text-[#F4F7FB]"
+                >
+                  {!imageDatasets.some((d) => d.status === "succeeded") && <option value="">none imported</option>}
+                  {imageDatasets
+                    .filter((d) => d.status === "succeeded")
+                    .map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.name} ({d.totals.usable_for_training ?? 0} usable)
+                      </option>
+                    ))}
+                </select>
+              </label>
+            ) : (
+              <label className="space-y-1 text-xs">
+                <span className="text-[#8A97A8]">Dataset Version</span>
+                <select
+                  value={datasetVersion}
+                  onChange={(e) => setDatasetVersion(e.target.value)}
+                  className="w-full rounded border border-white/[0.12] bg-[#080B10] px-2.5 py-2 font-mono text-xs text-[#F4F7FB]"
+                >
+                  <option value="new">new (freeze current)</option>
+                  <option value="latest">latest</option>
+                  {versions.map((v) => (
+                    <option key={v.version} value={v.version}>
+                      {v.version} ({v.n_samples} samples)
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
 
             <label className="space-y-1 text-xs">
               <span className="text-[#8A97A8]">Epochs (1–500)</span>
@@ -835,6 +923,18 @@ export default function TrainingStudio() {
                 className="w-full rounded border border-white/[0.12] bg-[#080B10] px-2.5 py-2 font-mono text-xs text-[#F4F7FB]"
               />
             </label>
+
+            <label className="space-y-1 text-xs">
+              <span className="text-[#8A97A8]">Early-Stop Patience (epochs)</span>
+              <input
+                type="number"
+                min={1}
+                max={200}
+                value={patience}
+                onChange={(e) => setPatience(Number(e.target.value))}
+                className="w-full rounded border border-white/[0.12] bg-[#080B10] px-2.5 py-2 font-mono text-xs text-[#F4F7FB]"
+              />
+            </label>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-white/[0.08] bg-[#080B10] px-3 py-2 text-xs">
@@ -861,9 +961,9 @@ export default function TrainingStudio() {
             )}
           </div>
 
-          {stats?.readiness[trainKind].reasons.length ? (
-            <ul className="space-y-1 rounded border border-[#F6C76A]/35 bg-[#F6C76A]/10 p-3 text-xs text-[#FCE4B3]">
-              {stats.readiness[trainKind].reasons.map((r) => (
+          {readiness?.reasons.length ? (
+            <ul className="max-h-40 space-y-1 overflow-auto rounded border border-[#F6C76A]/35 bg-[#F6C76A]/10 p-3 text-xs text-[#FCE4B3]">
+              {readiness.reasons.map((r) => (
                 <li key={r}>• {r}</li>
               ))}
             </ul>
@@ -873,7 +973,7 @@ export default function TrainingStudio() {
             <Button
               variant="primary"
               className="flex-1"
-              disabled={!stats?.readiness[trainKind].ready || Boolean(activeJob)}
+              disabled={!readiness?.ready || Boolean(activeJob)}
               onClick={() => void startTrainingJob()}
             >
               {activeJob ? (
@@ -882,7 +982,7 @@ export default function TrainingStudio() {
                 </>
               ) : (
                 <>
-                  <Rocket className="h-4 w-4" /> Start {trainKind.toUpperCase()} Training
+                  <Rocket className="h-4 w-4" /> Start {effectiveKind.toUpperCase()} Training
                 </>
               )}
             </Button>
@@ -952,6 +1052,23 @@ export default function TrainingStudio() {
               </div>
 
               <TrainingCurveChart history={chartJob.progress.history} />
+
+              {(() => {
+                const last = chartJob.progress.history[chartJob.progress.history.length - 1];
+                if (!last || last.val_macro_f1 == null) return null;
+                const f = (v: number | null | undefined) => (v == null ? "—" : `${(v * 100).toFixed(1)}%`);
+                return (
+                  <p className="font-mono text-[11px] text-[#8A97A8]">
+                    Epoch {last.epoch} validation · acc {f(last.val_accuracy)} · precision{" "}
+                    {f(last.val_macro_precision)} · recall {f(last.val_macro_recall)} · F1{" "}
+                    <span className="text-[#63E6BE]">{f(last.val_macro_f1)}</span>
+                  </p>
+                );
+              })()}
+
+              {chartJob.status === "succeeded" && chartJob.model_id && (
+                <EvaluationReport modelId={chartJob.model_id} />
+              )}
 
               {chartJob.error && (
                 <AlertBanner tone="danger" title="Training Error" message={chartJob.error} />
