@@ -18,6 +18,22 @@ Per-frame features (canonicalized so the DOMINANT hand is always in slot 0):
 
 Missing parts are zero-filled and flagged by their presence feature, never interpolated
 into fake landmarks.
+
+HANDS-ONLY reference frame (FeatureConfig(reference="hands")) - for models trained on data
+without a visible body (e.g. close-up hand photographs). Nothing depends on pose or face, so
+the same features are computed for a cropped training image and a full webcam frame:
+
+  coordinates are first aspect-corrected (x, z multiplied by image width/height, taken from
+  seq.meta["aspect"], default 1.0) so hand geometry is not distorted by non-square frames.
+  hand slots are ordered SPATIALLY (slot 0 = the image-left hand, or the only hand), which does
+  not depend on handedness classification. For each slot (68):
+    present, 20-point shape rel. wrist / own hand size (60), wrist position relative to the
+    centroid of the visible wrists / mean hand size (3, z = 0), palm normal (3),
+    hand size / mean hand size (1)
+  inter-hand vector slot0 wrist - slot1 wrist, / mean hand size                3
+  contact block: slot1 fingertips rel. slot0 wrist / slot0 size, and vice versa 20
+  -> 159 values. The two hands are never normalized independently of each other: their
+  relative position, relative size and fingertip-to-hand offsets are kept explicitly.
 """
 from __future__ import annotations
 
@@ -45,6 +61,9 @@ _DEFAULT_BODY_SCALE = 0.25  # fallback shoulder width (normalized image units) w
 _EPS = 1e-6
 
 HAND_SLOT_DIM = 68
+CONTACT_DIM = 20
+FINGERTIPS = (4, 8, 12, 16, 20)
+Reference = Literal["body", "hands"]
 
 
 @dataclass(frozen=True)
@@ -54,9 +73,12 @@ class FeatureConfig:
     sequence_length: int = 32          # dynamic gestures are resampled to this many steps
     include_velocity: bool = True      # append temporal derivatives of hand features
     static_window: int = 8             # frames averaged for one static prediction
+    reference: Reference = "body"      # "hands": hands-only features (see module docstring)
 
     @property
     def frame_dim(self) -> int:
+        if self.reference == "hands":
+            return 2 * HAND_SLOT_DIM + 3 + CONTACT_DIM
         d = 2 * HAND_SLOT_DIM + 3
         if self.use_pose:
             d += 1 + 2 * len(POSE_UPPER_BODY)
@@ -74,6 +96,8 @@ class FeatureConfig:
 
     def to_dict(self) -> dict:
         d = asdict(self)
+        if self.reference == "body":
+            d.pop("reference")  # keeps fingerprints of body-reference models unchanged
         d["schema_version"] = FEATURE_SCHEMA_VERSION
         return d
 
@@ -139,11 +163,69 @@ def _hand_slot(hand: np.ndarray, present: np.ndarray, anchor: np.ndarray, body_s
     return out
 
 
+def _aspect(seq: LandmarkSequence) -> np.ndarray:
+    """Per-frame image aspect ratio (width / height) from seq.meta["aspect"] (scalar or (T,))."""
+    a = np.asarray(seq.meta.get("aspect", 1.0), np.float32)
+    a = np.broadcast_to(a, (len(seq),)).astype(np.float32)
+    if not np.all(np.isfinite(a)) or np.any(a <= 0):
+        raise ValueError("invalid aspect ratio")
+    return a
+
+
+def _hands_frame_features(seq: LandmarkSequence) -> np.ndarray:
+    T = len(seq)
+    asp = _aspect(seq)[:, None, None]
+    corr = np.array([1.0, 0.0, 1.0], np.float32)[None, None, :] * (asp - 1.0) + 1.0  # scale x and z
+    L = seq.left_hand * corr
+    R = seq.right_hand * corr
+    pl, pr = seq.present[:, PRESENT_LEFT], seq.present[:, PRESENT_RIGHT]
+    first_is_r = pr & (~pl | (R[:, 0, 0] <= L[:, 0, 0]))
+    h0 = np.where(first_is_r[:, None, None], R, L)
+    h1 = np.where(first_is_r[:, None, None], L, R)
+    p0 = pl | pr
+    p1 = pl & pr
+
+    def geom(h):
+        rel = h - h[:, :1, :]
+        size = np.maximum(np.linalg.norm(rel[:, 9, :2], axis=1), _EPS)
+        shape = (rel[:, 1:, :] / size[:, None, None]).reshape(T, 60)
+        normal = np.cross(rel[:, 5, :], rel[:, 17, :])
+        normal /= np.maximum(np.linalg.norm(normal, axis=1, keepdims=True), _EPS)
+        return size, shape, normal
+
+    s0, shape0, n0 = geom(h0)
+    s1, shape1, n1 = geom(h1)
+    cnt = p0.astype(np.float32) + p1.astype(np.float32)
+    ref = np.where(cnt > 0, (s0 * p0 + s1 * p1) / np.maximum(cnt, 1), 1.0)
+    centroid = (h0[:, 0, :] * p0[:, None] + h1[:, 0, :] * p1[:, None]) / np.maximum(cnt, 1)[:, None]
+
+    def slot(h, present, size, shape, normal):
+        pos = (h[:, 0, :] - centroid) / ref[:, None]
+        pos[:, 2] = 0.0
+        f = np.concatenate([np.ones((T, 1), np.float32), shape, pos, normal, (size / ref)[:, None]], axis=1)
+        return np.where(present[:, None], f, 0.0)
+
+    inter = np.where(p1[:, None], (h0[:, 0, :] - h1[:, 0, :]) / ref[:, None], 0.0)
+    inter[:, 2] = 0.0
+    tips = list(FINGERTIPS)
+    c01 = ((h1[:, tips, :2] - h0[:, None, 0, :2]) / s0[:, None, None]).reshape(T, 10)
+    c10 = ((h0[:, tips, :2] - h1[:, None, 0, :2]) / s1[:, None, None]).reshape(T, 10)
+    contact = np.where(p1[:, None], np.concatenate([c01, c10], axis=1), 0.0)
+    feats = np.concatenate([slot(h0, p0, s0, shape0, n0), slot(h1, p1, s1, shape1, n1), inter, contact],
+                           axis=1).astype(np.float32)
+    np.clip(feats, -10.0, 10.0, out=feats)
+    return feats
+
+
 def frame_features(seq: LandmarkSequence, cfg: FeatureConfig) -> np.ndarray:
     """(T, frame_dim) per-frame features. `seq` must already be canonicalized."""
     T = len(seq)
     if T == 0:
         return np.zeros((0, cfg.frame_dim), np.float32)
+    if cfg.reference == "hands":
+        feats = _hands_frame_features(seq)
+        assert feats.shape[1] == cfg.frame_dim, (feats.shape, cfg.frame_dim)
+        return feats
     anchor, scale = _body_frame(seq)
     dom_present = seq.present[:, PRESENT_RIGHT]
     non_present = seq.present[:, PRESENT_LEFT]

@@ -1,4 +1,4 @@
-# SIGNOVA API Contract (v0.1.0)
+# SIGNOVA API Contract (v0.2.0)
 
 This is the frontend integration contract. The backend implements it in `backend/app/api/*` with
 schemas in `backend/app/schemas/*`. The frontend mirrors these in `frontend/src/lib/types.ts`.
@@ -110,12 +110,14 @@ In strict mode (the default), only `usable: true` entries can be recorded, recog
 
 | Method | Path | Body / Query | Response |
 |---|---|---|---|
-| POST | `/api/recognition/predict` | `{frames: LandmarkFrame[1..300], kind: static\|dynamic\|auto, user_id?}` | `Prediction` |
+| POST | `/api/recognition/predict` | `{frames: LandmarkFrame[1..300], kind: static\|dynamic\|auto, user_id?, camera_aspect?}` | `Prediction`. `camera_aspect` = camera width/height (default `SIGNOVA_CAMERA_ASPECT`, 4/3). |
 | GET | `/api/models` | | `{static: ModelKindState, dynamic: ModelKindState, versions: ModelVersion[]}` |
 | GET | `/api/models/{model_id}` | | `ModelVersion` |
 | POST | `/api/models/{model_id}/deploy` | `{confirm: true, notes?}` | `ModelVersion` (status `deployed`; the previous model of that kind becomes `archived`) |
 | POST | `/api/models/rollback/{kind}` | | `ModelVersion` (re-deploys the previously deployed model) |
 | GET | `/api/evaluation/metrics?model_id=…` or `?kind=static` | | `EvaluationMetrics`. 404 `MODEL_UNTRAINED` if nothing is deployed. |
+
+Comparison-only image models (registry kind `image`, e.g. the MobileNetV3 baseline) are **not** returned by these endpoints: the browser streams landmarks, never pixels, so they cannot be deployed. `/api/models/{id}` and `/api/evaluation/metrics?model_id=` return 404 for them.
 
 ```ts
 Prediction = { status: "accepted"|"uncertain"|"unknown"|"no_hands"|"model_unavailable",
@@ -255,7 +257,9 @@ UserProfile = { id, display_name, dominant_hand: "right"|"left", preferred_langu
 
 ---
 
-## 4. WebSocket `/ws/recognition?user_id=local`
+## 4. WebSocket `/ws/recognition?user_id=local&aspect=1.3333`
+
+`aspect` (optional, 0.2–5) is the camera **width / height** of the unmirrored video the landmarks come from (`video.videoWidth / video.videoHeight`). MediaPipe normalises x and y separately, so the hands-reference features need it to recover true geometry. Default: `SIGNOVA_CAMERA_ASPECT` (4/3, i.e. 640×480). An out-of-range value closes the socket with **4400**. It can also be changed later with `configure`.
 
 One JSON object per message, in both directions. Use `RecognitionSocket` (`frontend/src/lib/recognitionSocket.ts`).
 
@@ -264,7 +268,7 @@ One JSON object per message, in both directions. Use `RecognitionSocket` (`front
 1. Connect. The server sends `session`, then `notice{code:"MODEL_UNTRAINED"}` if no model is deployed. Hand tracking status still works without a model.
 2. Stream `frame` messages at up to 30 fps. Frames go through a **bounded queue** (default 8). When it is full, the **oldest** frame is dropped and counted in `status.frames_dropped`. The client should also skip frames while `ws.bufferedAmount` is high (`sendFrame` does this).
 3. **Single session:** a new connection closes the previous one with code **4001** ("superseded"). Do not auto-reconnect after a 4001.
-4. Close codes: `1000` normal, `4001` superseded, `4400` invalid `user_id`. On other abnormal closes, reconnect with backoff (built into `RecognitionSocket`).
+4. Close codes: `1000` normal, `4001` superseded, `4400` invalid `user_id` or `aspect`. On other abnormal closes, reconnect with backoff (built into `RecognitionSocket`).
 5. Messages larger than 64 KB are rejected with `error{PAYLOAD_TOO_LARGE}`.
 6. Stop the camera when the socket closes or the page changes (`useLandmarkStream` releases it on unmount).
 
@@ -276,9 +280,11 @@ One JSON object per message, in both directions. Use `RecognitionSocket` (`front
 | `confirm` | `candidate_id, gloss?` | confirms an uncertain candidate. A `gloss` different from the prediction counts as a correction. |
 | `dismiss` | `candidate_id` | discards the candidate |
 | `buffer` | `op: undo\|clear` | edit the sentence buffer |
+| `buffer` | `op: space` | word break between fingerspelled letters/digits (`_SPACE` token). Ignored on an empty buffer or after another space. |
 | `buffer` | `op: delete, token_id` | |
 | `buffer` | `op: replace, token_id, gloss` | gloss must be usable |
 | `buffer` | `op: insert, index, gloss` / `op: append, gloss` | typed tokens (`source:"typed"`) |
+| `configure` | `camera_aspect: number (0.2–5)` | updates the camera aspect for this session; server replies `configured{camera_aspect}` (or `error{INVALID_REQUEST}`) |
 | `reset` | | resets segmentation state |
 | `get_state` | | server replies with `session` |
 | `ping` | `t?` | server replies `pong{t}` |
@@ -295,16 +301,22 @@ One JSON object per message, in both directions. Use `RecognitionSocket` (`front
 | `correction_recorded_locally` | `predicted, corrected, token_id, hint`. The UI may offer to submit `POST /api/feedback` (with explicit consent). |
 | `notice` | `code, message` |
 | `error` | `code: INVALID_JSON\|INVALID_FRAME\|PAYLOAD_TOO_LARGE\|UNKNOWN_MESSAGE\|NOT_FOUND\|INVALID_REQUEST\|PROCESSING_ERROR, message` |
+| `configured` | `camera_aspect` |
 | `pong` | `t` |
 | `closing` | `code, reason` (sent just before a server-side close) |
 
-`BufferToken = {id, gloss, source: recognized|confirmed|corrected|typed, confidence, created_at}`.
+`BufferToken = {id, gloss, source: recognized|confirmed|corrected|typed, confidence, created_at, kind: sign|letter|digit|space, display}`.
+`display` is the character for letter/digit tokens (`FS_A` → `A`, `NUM_4` → `4`), `" "` for `_SPACE`, and the gloss for word signs. `text_preview` joins consecutive letters/digits into words (`FS_A FS_N FS_U _SPACE NUM_4 NUM_2` → `ANU 42`).
+
+**Alphabet & number glosses.** The deployed ISL image-dataset model recognises 35 static hand-shapes: `FS_A`…`FS_Z` and `NUM_1`…`NUM_9` (no `NUM_0`). They are ordinary glosses everywhere (vocabulary, buffer, `gloss-to-text`); `_SPACE` is accepted by `gloss-to-text` as a word separator, and spelled runs are rendered exactly (the LLM may not alter them). This is fingerspelling/number recognition, **not** general ISL sentence translation.
 `Candidate = {id, status:"uncertain", gloss, confidence, alternatives[{gloss, probability}], model_kind, created_at}` (at most 5 pending).
 
 **Status `state` guide for UI:** `no_hands` means show "Show your hands". `resting` means hands are in
 the calibrated rest zone. `holding` means a still handshape, which triggers static recognition.
 `moving` means a dynamic sign is in progress. A `prediction` with status `unknown` means "Sign not
 recognized". It never adds a token.
+
+Static predictions pass extra safety guards before a token is emitted (`reason` explains which one fired): `hand shape unlike any trained sign (distance … > …)` (Mahalanobis unknown-sign gate → `unknown`), `<GLOSS> is a two-handed sign but only one hand is visible` (→ `unknown`), and `prediction unstable during the hold (…% agreement)` (→ `uncertain`). Hold duration and agreement are set by `SIGNOVA_STATIC_HOLD_FRAMES`, `SIGNOVA_STATIC_HOLD_MS` and `SIGNOVA_MIN_AGREEMENT`; a sign is emitted only once per hold and repeats need the hand to change or `SIGNOVA_DUPLICATE_WINDOW_MS` to pass.
 
 ### 4.4 Typical flows
 
@@ -317,3 +329,4 @@ recognized". It never adds a token.
 ## 5. Changelog
 
 * **0.1.0:** initial contract.
+* **0.2.0:** ISL alphabet/number model: `FS_*`/`NUM_*` glosses, `_SPACE`, buffer `op: space`, `BufferToken.kind/display`, WS `?aspect=` + `configure`/`configured`, `PredictRequest.camera_aspect`, static safety-guard reasons, image models hidden from model endpoints.

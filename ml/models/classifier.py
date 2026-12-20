@@ -13,6 +13,7 @@ from typing import Protocol, runtime_checkable
 
 import numpy as np
 
+from ml.models.ood import MahalanobisGate
 from ml.preprocessing.features import FeatureConfig
 
 
@@ -59,6 +60,12 @@ class OnnxGestureClassifier:
         self.expected_dim = (
             self.feature_config.static_dim if self.kind == "static" else self.feature_config.dynamic_dim
         )
+        # optional unknown-sign gate and per-class hand count ("one"/"two"), when the run provides them
+        self.ood: MahalanobisGate | None = (
+            MahalanobisGate.load(self.run_dir / "ood.npz") if (self.run_dir / "ood.npz").exists() else None
+        )
+        profile = (meta.get("dataset") or {}).get("hand_profile") or {}
+        self.hands_required: dict[str, int] = {g: (2 if v.get("hands") == "two" else 1) for g, v in profile.items()}
 
     def logits(self, x: np.ndarray) -> np.ndarray:
         x = np.asarray(x, np.float32)

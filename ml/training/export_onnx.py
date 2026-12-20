@@ -53,7 +53,7 @@ def main() -> int:
     meta = json.loads((run / "metadata.json").read_text(encoding="utf-8"))
     cfg = FeatureConfig.from_dict(meta["feature_config"])
     in_dim = cfg.static_dim if meta["kind"] == "static" else cfg.dynamic_dim
-    model = build_model(meta["kind"], in_dim, len(meta["labels"]))
+    model = build_model(meta["kind"], in_dim, len(meta["labels"]), meta.get("arch"))
     model.load_state_dict(torch.load(run / "model.pt", map_location="cpu", weights_only=True))
     info = export(model, meta["kind"], cfg, run / "model.onnx")
     print(f"exported {run / 'model.onnx'}: {info}")

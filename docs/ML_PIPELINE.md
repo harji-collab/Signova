@@ -230,6 +230,36 @@ Inference always uses ONNX Runtime on CPU, which is fast enough for these small 
 
 ---
 
+## 9b. Image datasets (ISL alphabet & numbers)
+
+Use this when you have a folder of labelled **still images**, one sub-folder per class (`A`…`Z`, `1`…`9`).
+The pipeline never copies the images. Caches live in `data/isl_images/` (git-ignored) and the report in
+`docs/reports/isl_images/REPORT.md`.
+
+| Step | Command | What it does |
+|---|---|---|
+| Analyse | `python -m ml.datasets.isl_images.analyze --root $DS` | Decodes every image, then checks for corruption, exact duplicates (MD5), near duplicates (dHash), brightness, sharpness and background. |
+| Probe | `python -m ml.datasets.isl_images.extract --root $DS --probe 20` | Compares MediaPipe upscale and detection-confidence settings on 20 images per class. |
+| Extract | `python -m ml.datasets.isl_images.extract --root $DS --upscale-to 0 --min-detection 0.3` | Up to two hands per image, cached by MD5 and settings in `landmarks.npz`. Re-runs skip finished images. |
+| Split | `python -m ml.datasets.isl_images.groups` | The images are video frames, so a random split leaks almost every test image into training (98.6% near-identical). Contiguous 200-frame blocks with 20-frame guard bands bring this down to 6.7%. Second-source images become an `external` test set. |
+| Train MLP | `python -m ml.training.train_isl_landmarks` | 159-dim `reference="hands"` features, MLP 256-128-64 + BatchNorm + ReLU + dropout 0.25, AdamW, early stopping, temperature calibration, Mahalanobis unknown-sign gate (`ood.npz`), ONNX export + parity check, registration as a static candidate. |
+| CNN baseline | `python -m ml.training.train_isl_cnn --root $DS` | MobileNetV3-Small transfer learning (GPU if available). Registered as kind `image`, **comparison only**. |
+| Vocabulary | `python -m ml.datasets.isl_images.register_vocabulary` | Adds `FS_*` and `NUM_*` entries, marked validated against the folder labels only. |
+| Live check | `python -m ml.evaluation.live_compare` | Webcam trials for both models. Press a-z or 1-9 to set the target, 0 for "not signing", SPACE to run a 4 s trial, q to quit. |
+| Report | `python -m ml.evaluation.isl_report --mlp <id> --cnn <id>` | Rebuilds REPORT.md from the measured JSON. |
+| Deploy | `python -m ml.evaluation.evaluate --deploy <static id>` | |
+
+**Why the hands reference?** Alphabet signs in this dataset are often two-handed, and their meaning depends
+on where one hand touches the other. Each hand's shape is normalised by its own size, but wrist positions
+are kept relative to the midpoint between the two wrists and scaled by mean hand size. Cross-hand fingertip
+distances are added, so the layout between the hands survives normalisation. Slots are ordered by image
+position, not by MediaPipe's handedness label, which is unreliable on still images. x and z are multiplied
+by the camera aspect (`width/height`) because MediaPipe normalises x and y separately.
+
+**What it cannot do:** recognise motion (J and Z are trained as stills), generalise to new signers or
+regional variants without more data (see the external-set results), or translate ISL sentences. Do not
+train the GRU on sequences faked from still images.
+
 ## 10. Language model data (Ollama / Adaption Labs)
 
 The gesture classifiers are trained only locally. The *language* layer (gloss sequence → natural sentence) can be improved with data:

@@ -23,6 +23,13 @@ async def ws_recognition(ws: WebSocket):
     if not user_id.replace("_", "").replace("-", "").replace(".", "").isalnum() or len(user_id) > 64:
         await ws.close(code=4400, reason="invalid user_id")
         return
+    try:
+        aspect = float(ws.query_params.get("aspect", settings.camera_aspect))
+        if not 0.2 < aspect < 5.0:
+            raise ValueError
+    except ValueError:
+        await ws.close(code=4400, reason="invalid aspect (camera width/height)")
+        return
     await ws.accept()
 
     profile = await asyncio.to_thread(svc.users.get_or_create, user_id)
@@ -30,7 +37,7 @@ async def ws_recognition(ws: WebSocket):
     engine = RecognitionEngine(
         svc.engine_config, svc.models.get("static"), svc.models.get("dynamic"), svc.vocabulary.is_usable,
         dominant_hand=profile.dominant_hand, rest_zone_y=calib.get("rest_zone_y"),
-        threshold_offset=profile.threshold_offset,
+        threshold_offset=profile.threshold_offset, camera_aspect=aspect,
     )
     session = RecognitionSession(engine, user_id, svc.vocabulary.is_usable, svc.models.info(),
                                  settings.status_interval_ms)

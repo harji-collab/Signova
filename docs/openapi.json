@@ -4011,6 +4011,20 @@
        }
       ],
       "title": "User Id"
+     },
+     "camera_aspect": {
+      "anyOf": [
+       {
+        "type": "number",
+        "exclusiveMaximum": 5.0,
+        "exclusiveMinimum": 0.2
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Camera Aspect",
+      "description": "camera frame width/height; default SIGNOVA_CAMERA_ASPECT"
      }
     },
     "type": "object",

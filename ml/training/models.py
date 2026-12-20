@@ -22,15 +22,20 @@ class Normalizer(nn.Module):
 
 
 class StaticMLP(nn.Module):
-    """Lightweight MLP for held handshapes. Input (B, D) -> logits (B, C)."""
+    """Lightweight MLP for held handshapes. Input (B, D) -> logits (B, C).
 
-    def __init__(self, in_dim: int, n_classes: int, hidden: tuple[int, ...] = (256, 128), dropout: float = 0.3):
+    norm: "layer" (LayerNorm, default) or "batch" (BatchNorm1d); act: "gelu" (default) or "relu".
+    """
+
+    def __init__(self, in_dim: int, n_classes: int, hidden: tuple[int, ...] = (256, 128), dropout: float = 0.3,
+                 norm: str = "layer", act: str = "gelu"):
         super().__init__()
         self.norm = Normalizer(in_dim)
         layers: list[nn.Module] = []
         d = in_dim
         for h in hidden:
-            layers += [nn.Linear(d, h), nn.LayerNorm(h), nn.GELU(), nn.Dropout(dropout)]
+            layers += [nn.Linear(d, h), nn.BatchNorm1d(h) if norm == "batch" else nn.LayerNorm(h),
+                       nn.ReLU() if act == "relu" else nn.GELU(), nn.Dropout(dropout)]
             d = h
         layers.append(nn.Linear(d, n_classes))
         self.net = nn.Sequential(*layers)
@@ -57,9 +62,13 @@ class DynamicGRU(nn.Module):
         return self.head(pooled)
 
 
-def build_model(kind: str, in_dim: int, n_classes: int) -> nn.Module:
+def build_model(kind: str, in_dim: int, n_classes: int, arch: dict | None = None) -> nn.Module:
+    """arch: optional constructor kwargs recorded in metadata.json["arch"] (e.g. hidden sizes)."""
+    arch = dict(arch or {})
     if kind == "static":
-        return StaticMLP(in_dim, n_classes)
+        if "hidden" in arch:
+            arch["hidden"] = tuple(arch["hidden"])
+        return StaticMLP(in_dim, n_classes, **arch)
     if kind == "dynamic":
         return DynamicGRU(in_dim, n_classes)
     raise ValueError(kind)

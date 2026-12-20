@@ -22,8 +22,47 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator
 
+from ml.fsutil import replace_with_retry
 NONE_LABEL = "_NONE"  # reserved: "no sign / resting hands" class, never emitted as a token
+SPACE_TOKEN = "_SPACE"  # reserved: word break between fingerspelled letters / numbers (buffer only)
 GLOSS_RE = re.compile(r"^[A-Z][A-Z0-9_]{0,39}$")
+_LETTER_RE = re.compile(r"^FS_([A-Z])$")
+_NUM_RE = re.compile(r"^NUM_([0-9])$")
+SPELLED_PREFIX = "SPELLED_"
+
+
+def char_of(gloss: str) -> str | None:
+    """Fingerspelled letter ("FS_A".."FS_Z") or number ("NUM_0".."NUM_9") gloss -> its character, else None."""
+    m = _LETTER_RE.match(gloss) or _NUM_RE.match(gloss)
+    return m.group(1) if m else None
+
+
+def compose(glosses: list[str]) -> list[tuple[str, str | None]]:
+    """Group consecutive letter/number tokens into spelled words.
+
+    Returns units: (gloss, None) for word signs, (SPELLED_<TEXT>, "<TEXT>") for a fingerspelled
+    run. SPACE_TOKEN ends a run and is not rendered; NONE_LABEL is dropped.
+        ["FS_H","FS_I",_SPACE,"NUM_2","THANK_YOU"] -> [("SPELLED_HI","HI"), ("SPELLED_2","2"), ("THANK_YOU",None)]
+    """
+    units: list[tuple[str, str | None]] = []
+    run = ""
+    for g in glosses:
+        c = char_of(g)
+        if c is not None:
+            run += c
+            continue
+        if run:
+            units.append((SPELLED_PREFIX + run, run))
+            run = ""
+        if g not in (SPACE_TOKEN, NONE_LABEL):
+            units.append((g, None))
+    if run:
+        units.append((SPELLED_PREFIX + run, run))
+    return units
+
+
+def preview_text(glosses: list[str]) -> str:
+    return " ".join(text if text is not None else g for g, text in compose(glosses))
 
 ValidationStatus = Literal["unvalidated", "validated", "rejected"]
 
@@ -135,7 +174,7 @@ class Vocabulary:
         fd, tmp = tempfile.mkstemp(dir=str(self.path.parent), suffix=".tmp")
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
             fh.write(text)
-        os.replace(tmp, self.path)
+        replace_with_retry(tmp, self.path)
         self._data, self._mtime = None, None
 
     def set_validation(

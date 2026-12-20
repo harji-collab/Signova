@@ -4,7 +4,7 @@ from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, Query
 
-from ml.models.registry import RegistryError
+from ml.models.registry import DEPLOYABLE_KINDS, RegistryError
 from ml.preprocessing.landmarks import LandmarkSequence
 
 from ..core.errors import AppError, NotFoundError
@@ -27,7 +27,8 @@ def predict(req: PredictRequest, svc: Services = Depends(services)):
     seq = LandmarkSequence.from_dicts([f.model_dump() for f in req.frames])
     user = svc.users.get_or_create(req.user_id or "local")
     d = predict_once(seq, req.kind, svc.models.get("static"), svc.models.get("dynamic"), svc.engine_config,
-                     svc.vocabulary.is_usable, user.dominant_hand, user.threshold_offset)
+                     svc.vocabulary.is_usable, user.dominant_hand, user.threshold_offset,
+                     req.camera_aspect or svc.settings.camera_aspect)
     return d.to_dict()
 
 
@@ -39,15 +40,18 @@ def list_models(svc: Services = Depends(services)):
         return s
 
     return {"static": ks("static"), "dynamic": ks("dynamic"),
-            "versions": [model_out(m) for m in svc.registry.list()]}
+            "versions": [model_out(m) for m in svc.registry.list() if m["kind"] in DEPLOYABLE_KINDS]}
 
 
 @router.get("/models/{model_id}", response_model=ModelVersionOut, tags=["models"])
 def get_model(model_id: str, svc: Services = Depends(services)):
     try:
-        return model_out(svc.registry.get(model_id))
+        m = svc.registry.get(model_id)
     except RegistryError as exc:
         raise NotFoundError(str(exc)) from exc
+    if m["kind"] not in DEPLOYABLE_KINDS:
+        raise NotFoundError(f"{model_id} is a comparison-only {m['kind']} model (see ml.evaluation.evaluate --list)")
+    return model_out(m)
 
 
 @router.post("/models/{model_id}/deploy", response_model=ModelVersionOut, tags=["models"],
@@ -84,6 +88,8 @@ def evaluation_metrics(
                                 code="MODEL_UNTRAINED", details={"setup_steps": svc.models.kind_state(kind)["setup_steps"]})
         model_id = dep["id"]
     ev = svc.registry.evaluation(model_id)
+    if ev is not None and ev.get("kind") not in DEPLOYABLE_KINDS:
+        raise NotFoundError(f"{model_id} is a comparison-only model; read its report with ml.evaluation.evaluate")
     if ev is None:
         raise NotFoundError(f"no evaluation report for model {model_id}")
     return ev

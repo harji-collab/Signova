@@ -30,6 +30,7 @@ if str(ROOT) not in sys.path:
 
 from ml.datasets.store import DatasetError, DatasetStore  # noqa: E402
 from ml.evaluation.metrics import classification_report, expected_calibration_error  # noqa: E402
+from ml.fsutil import replace_with_retry
 from ml.models.classifier import OnnxGestureClassifier, softmax  # noqa: E402
 from ml.models.registry import ModelRegistry  # noqa: E402
 from ml.preprocessing.augment import AugmentConfig  # noqa: E402
@@ -61,7 +62,12 @@ class Progress:
         fd, tmp = tempfile.mkstemp(dir=str(self.path.parent), suffix=".tmp")
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
             json.dump(self.state, fh)
-        os.replace(tmp, self.path)
+        try:
+            replace_with_retry(tmp, self.path)
+        except PermissionError:
+            # A reader held progress.json for seconds; skip this update rather than
+            # failing the training run. The next update rewrites the full state.
+            pass
 
 
 def set_seed(seed: int) -> None:

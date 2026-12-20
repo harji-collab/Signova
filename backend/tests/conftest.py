@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import shutil
 from pathlib import Path
 
 import numpy as np
@@ -15,8 +14,14 @@ from ml.preprocessing.features import FeatureConfig
 
 @pytest.fixture()
 def settings(tmp_path: Path) -> Settings:
+    # Tests model a fresh install: copy the candidate vocabulary but reset every
+    # validation, so results do not depend on which signs the owner has validated.
     vocab = tmp_path / "vocabulary.json"
-    shutil.copy(REPO_ROOT / "ml" / "datasets" / "vocabulary.json", vocab)
+    data = json.loads((REPO_ROOT / "ml" / "datasets" / "vocabulary.json").read_text(encoding="utf-8"))
+    for entry in data["entries"]:
+        entry["validation"] = {"status": "unvalidated", "validated_by": None, "reference": None,
+                               "validated_at": None, "notes": None}
+    vocab.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     (tmp_path / "assets").mkdir()
     return Settings(
         env="test",

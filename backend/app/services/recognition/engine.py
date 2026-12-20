@@ -18,6 +18,12 @@ Pipeline per incoming landmark frame:
      plus reserved "_NONE" (non-sign) class and validated-vocabulary filtering.
   6. Duplicate suppression: the same gloss is not emitted twice within
      `duplicate_window_ms` unless the hands were lowered (reset) in between.
+  7. Static safety rules (guard_static): unknown-sign gate (if the model ships ood.npz),
+     two-handed-sign-with-one-hand rejection, and hold-window agreement (`min_agreement`).
+
+Hands-only models (FeatureConfig.reference == "hands") need the camera aspect ratio
+(width/height) to undo MediaPipe's per-axis normalisation; it is set per session
+(`camera_aspect`, from the WebSocket `?aspect=` query or a `configure` message).
 """
 from __future__ import annotations
 
@@ -54,6 +60,8 @@ class EngineConfig:
     inference_interval_ms: int = 100
     min_moving_frames: int = 3
     speed_ema: float = 0.5
+    static_hold_ms: int = 0         # hold must also last this long before a static sign is classified
+    min_agreement: float = 0.6      # fraction of hold sub-windows whose top class must agree
 
     @classmethod
     def from_settings(cls, s) -> "EngineConfig":
@@ -136,8 +144,10 @@ class RecognitionEngine:
         dominant_hand: str = "right",
         rest_zone_y: float | None = None,
         threshold_offset: float = 0.0,
+        camera_aspect: float = 1.0,
     ):
         self.cfg = cfg
+        self.camera_aspect = camera_aspect
         self.static_clf = static_clf
         self.dynamic_clf = dynamic_clf
         self.is_allowed = is_allowed
@@ -156,6 +166,7 @@ class RecognitionEngine:
         self._seg_speeds: deque[float] = deque(maxlen=self.cfg.dynamic_max_frames)
         self._no_hand = 0
         self._still = 0
+        self._hold_start_t = 0.0
         self._moving_frames = 0
         self._static_done_in_hold = False
         self._last_infer_t = -1e18
@@ -223,6 +234,8 @@ class RecognitionEngine:
             self._still = 0
             self._static_done_in_hold = False
         elif self._speed <= self.cfg.still_speed:
+            if self._still == 0:
+                self._hold_start_t = f.t
             self._still += 1
             self.state = "holding" if self._still >= 2 else "tracking"
         else:
@@ -244,6 +257,7 @@ class RecognitionEngine:
         # (c) a fresh hold -> static classification once per hold
         elif (
             self._still >= self.cfg.static_hold_frames
+            and (f.t - self._hold_start_t) >= self.cfg.static_hold_ms
             and not self._static_done_in_hold
             and self._moving_frames < self.cfg.min_moving_frames
         ):
@@ -275,15 +289,16 @@ class RecognitionEngine:
         if clf is None:
             return Decision("model_unavailable", model_kind="static", reason="no deployed static model", t=t)
         frames = list(self._seg)[-self.cfg.static_hold_frames:]
-        seq = LandmarkSequence.from_frames(frames)
+        seq = self._sequence(frames)
         t0 = time.perf_counter()
         try:
             # temporal smoothing: average calibrated probabilities over the hold window
             n = len(frames)
             w = max(2, min(clf.feature_config.static_window, n))
-            probs = []
+            probs, xs = [], []
             for end in range(w, n + 1, max(1, w // 2)):
                 x = static_features(seq.slice(end - w, end), clf.feature_config, self.dominant_hand)
+                xs.append(x)
                 probs.append(clf.predict_proba(x))
             p = np.mean(probs, axis=0)
         except ValueError as exc:
@@ -291,8 +306,18 @@ class RecognitionEngine:
         self._last_infer_t = t
         self.inference_count += 1
         d = decide(p, clf, self.cfg, self.is_allowed, self.threshold_offset)
+        d = self._guard_static(d, clf, probs, xs, seq)
         d.latency_ms = (time.perf_counter() - t0) * 1000
         return self._emit_filter(d, t)
+
+    def _sequence(self, frames: list[LandmarkFrame]) -> LandmarkSequence:
+        seq = LandmarkSequence.from_frames(frames)
+        seq.meta["aspect"] = self.camera_aspect
+        return seq
+
+    def _guard_static(self, d: Decision, clf, probs: list, xs: list, seq: LandmarkSequence) -> Decision:
+        """Extra rejection rules on top of calibrated thresholds (see module docstring)."""
+        return guard_static(d, clf, probs, xs, seq, self.cfg)
 
     def _finalize_dynamic(self, t: float, reason: str, trim_tail: int = 0) -> Decision | None:
         frames = list(self._seg)
@@ -305,7 +330,7 @@ class RecognitionEngine:
             return Decision("model_unavailable", model_kind="dynamic", reason="no deployed dynamic model", t=t)
         t0 = time.perf_counter()
         try:
-            x = dynamic_features(LandmarkSequence.from_frames(frames), clf.feature_config, self.dominant_hand)
+            x = dynamic_features(self._sequence(frames), clf.feature_config, self.dominant_hand)
             p = clf.predict_proba(x)
         except ValueError as exc:
             return Decision("unknown", reason=f"feature extraction failed: {exc}", model_kind="dynamic", t=t)
@@ -317,6 +342,40 @@ class RecognitionEngine:
         return self._emit_filter(d, t)
 
 
+def guard_static(d: Decision, clf, probs: list, xs: list, seq: LandmarkSequence, cfg: EngineConfig) -> Decision:
+    """Post-decision safety rules for static signs.
+
+    * out-of-distribution: if the model ships an unknown-sign gate (ood.npz) and the hand shape is
+      further from every trained class than the calibrated threshold -> unknown
+    * hand count: a sign the model learned as two-handed, seen with one hand only -> unknown
+    * stability: if fewer than `min_agreement` of the hold sub-windows agree with the averaged
+      result, an "accepted" decision is downgraded to "uncertain" (needs user confirmation)
+    """
+    if d.status not in ("accepted", "uncertain") or not d.gloss:
+        return d
+    gate = getattr(clf, "ood", None)
+    if gate is not None and xs:
+        score = float(np.median(gate.score(np.stack(xs))))
+        if score > gate.threshold:
+            return Decision("unknown", gloss=None, confidence=d.confidence, margin=d.margin,
+                            alternatives=d.alternatives, model_kind=d.model_kind, model_id=d.model_id,
+                            reason=f"hand shape unlike any trained sign (distance {score:.1f} > {gate.threshold:.1f})")
+    need = getattr(clf, "hands_required", {}).get(d.gloss, 1)
+    if need == 2 and len(seq):
+        both = float(np.mean(seq.present[:, 0] & seq.present[:, 1]))
+        if both < 0.5:
+            return Decision("unknown", gloss=None, confidence=d.confidence, margin=d.margin,
+                            alternatives=d.alternatives, model_kind=d.model_kind, model_id=d.model_id,
+                            reason=f"{d.gloss} is a two-handed sign but only one hand is visible")
+    if len(probs) > 1 and d.status == "accepted":
+        top = clf.labels.index(d.gloss)
+        agree = float(np.mean([int(np.argmax(p)) == top for p in probs]))
+        if agree < cfg.min_agreement:
+            d.status = "uncertain"
+            d.reason = f"prediction unstable during the hold ({agree:.0%} agreement)"
+    return d
+
+
 def predict_once(
     seq: LandmarkSequence,
     kind: str,
@@ -326,8 +385,10 @@ def predict_once(
     is_allowed: Callable[[str], bool],
     dominant_hand: str = "right",
     threshold_offset: float = 0.0,
+    camera_aspect: float = 1.0,
 ) -> Decision:
     """Stateless prediction for a complete, already-segmented landmark sequence."""
+    seq.meta.setdefault("aspect", camera_aspect)
     if seq.hand_frame_count() == 0:
         return Decision("no_hands", reason="no hand landmarks in input")
     if kind == "auto":
@@ -345,6 +406,9 @@ def predict_once(
             x = dynamic_features(seq, clf.feature_config, dominant_hand)
     except ValueError as exc:
         return Decision("unknown", model_kind=kind, reason=str(exc))
-    d = decide(clf.predict_proba(x), clf, cfg, is_allowed, threshold_offset)
+    p = clf.predict_proba(x)
+    d = decide(p, clf, cfg, is_allowed, threshold_offset)
+    if kind == "static":
+        d = guard_static(d, clf, [p], [x], seq, cfg)
     d.latency_ms = (time.perf_counter() - t0) * 1000
     return d

@@ -6,6 +6,8 @@ from typing import Literal, Optional
 from fastapi import APIRouter, Depends, File, Form, UploadFile
 from fastapi.responses import Response
 
+from ml.vocabulary import SPACE_TOKEN
+
 from ..core.errors import AppError
 from ..schemas.common import OkResponse
 from ..schemas.misc import (
@@ -27,7 +29,8 @@ router = APIRouter(prefix="/api")
 @router.post("/translation/gloss-to-text", response_model=GlossToTextResponse, tags=["translation"],
              summary="Confirmed sign glosses -> sentence (LLM suggestion validated, literal fallback)")
 async def gloss_to_text(req: GlossToTextRequest, svc: Services = Depends(services)):
-    unknown = [g for g in req.glosses if svc.vocabulary.get(g) is None]
+    # _SPACE (word break between fingerspelled letters) is a reserved buffer token, not a sign
+    unknown = [g for g in req.glosses if g != SPACE_TOKEN and svc.vocabulary.get(g) is None]
     if unknown:
         raise AppError(f"unknown glosses: {unknown}", code="UNKNOWN_GLOSS", status_code=422)
     return await svc.language.gloss_to_text(req.glosses, req.target_language, req.use_llm)

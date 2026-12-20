@@ -6,6 +6,8 @@ import uuid
 from dataclasses import asdict, dataclass
 from typing import Optional
 
+from ml.vocabulary import SPACE_TOKEN, char_of, preview_text
+
 MAX_TOKENS = 64
 MAX_HISTORY = 50
 
@@ -28,6 +30,12 @@ class SentenceBuffer:
         self._history.append([Token(**asdict(t)) for t in self.tokens])
         if len(self._history) > MAX_HISTORY:
             self._history.pop(0)
+
+    def space(self) -> Token | None:
+        """Word break between fingerspelled letters/numbers (ignored if the buffer already ends in one)."""
+        if not self.tokens or self.tokens[-1].gloss == SPACE_TOKEN:
+            return None
+        return self.append(SPACE_TOKEN, "typed")
 
     def append(self, gloss: str, source: str, confidence: float | None = None) -> Token:
         if len(self.tokens) >= MAX_TOKENS:
@@ -78,8 +86,17 @@ class SentenceBuffer:
         return [t.gloss for t in self.tokens]
 
     def snapshot(self) -> dict:
+        def kind(g: str) -> str:
+            if g == SPACE_TOKEN:
+                return "space"
+            c = char_of(g)
+            return "sign" if c is None else ("digit" if c.isdigit() else "letter")
+
         return {
-            "tokens": [asdict(t) for t in self.tokens],
-            "text_preview": " ".join(self.glosses()),
+            "tokens": [asdict(t) | {"kind": kind(t.gloss), "display": char_of(t.gloss) or ("␣" if t.gloss == SPACE_TOKEN
+                                                                                            else t.gloss)}
+                       for t in self.tokens],
+            # fingerspelled letters / numbers are joined into words; SPACE tokens separate words
+            "text_preview": preview_text(self.glosses()),
             "can_undo": bool(self._history),
         }

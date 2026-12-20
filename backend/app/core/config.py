@@ -52,6 +52,9 @@ class Settings(BaseSettings):
     still_speed: float = 0.35                # shoulder-widths/s below which hands are "holding"
     moving_speed: float = 0.8                # shoulder-widths/s above which hands are "moving"
     static_hold_frames: int = 8
+    static_hold_ms: int = 0                  # also require the hold to last this long (0 = frames only)
+    min_agreement: float = 0.6               # share of hold sub-windows that must agree with the result
+    camera_aspect: float = 4 / 3             # default camera width/height if the client does not send it
     dynamic_min_frames: int = 10
     dynamic_max_frames: int = 90
     end_hold_frames: int = 4

@@ -9,7 +9,9 @@ Each trained model lives in ml/models/runs/<model_id>/ with:
 registry.json indexes them. Status lifecycle:
     candidate --deploy--> deployed --(another deploy)--> archived
     rollback = re-deploy the most recent previously-deployed model of the same kind.
-Only one model per kind ("static" / "dynamic") is deployed at a time. Registration of a
+Only one model per kind ("static" / "dynamic") is deployed at a time. Kind "image" holds
+image classifiers trained for COMPARISON only (e.g. a CNN baseline): SIGNOVA streams landmarks,
+never camera images, so image models are registered with their evaluation but cannot be deployed. Registration of a
 model only happens after a real training run produced weights and an evaluation report;
 nothing in this module creates models.
 """
@@ -23,7 +25,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Literal
 
-Kind = Literal["static", "dynamic"]
+from ml.fsutil import replace_with_retry
+Kind = Literal["static", "dynamic", "image"]
+DEPLOYABLE_KINDS = ("static", "dynamic")
 _LOCK = threading.RLock()
 
 
@@ -52,7 +56,7 @@ class ModelRegistry:
         fd, tmp = tempfile.mkstemp(dir=str(self.models_dir), suffix=".tmp")
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
             json.dump(data, fh, indent=1)
-        os.replace(tmp, self.path)
+        replace_with_retry(tmp, self.path)
 
     # ---- queries -------------------------------------------------------------------------
     def list(self, kind: Kind | None = None) -> list[dict]:
@@ -105,6 +109,7 @@ class ModelRegistry:
             "created_at": _now(),
             "deployed_at": None,
             "notes": "",
+            "deployable": kind in DEPLOYABLE_KINDS,
             **summary,
         }
         with _LOCK:
@@ -123,6 +128,9 @@ class ModelRegistry:
                 raise RegistryError(f"model {model_id} not found")
             if target["status"] == "failed":
                 raise RegistryError("cannot deploy a failed model")
+            if target["kind"] not in DEPLOYABLE_KINDS:
+                raise RegistryError(f"{model_id} is a comparison-only {target['kind']} model: SIGNOVA's live pipeline "
+                                    "streams landmarks, not camera images, so it cannot be deployed")
             if not (self.run_dir(model_id) / "model.onnx").exists():
                 raise RegistryError("model weights missing on disk")
             for m in data["models"]:

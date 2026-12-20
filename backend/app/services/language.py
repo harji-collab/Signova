@@ -20,7 +20,7 @@ from integrations.ollama.prompts import (
     gloss_to_text_messages,
     text_to_gloss_messages,
 )
-from ml.vocabulary import Vocabulary
+from ml.vocabulary import Vocabulary, compose
 
 from .assets import AssetService
 
@@ -186,7 +186,10 @@ class LanguageService:
     # ---- gloss -> text -------------------------------------------------------------------------
     def literal(self, glosses: list[str], language: str) -> tuple[str, list[str]]:
         words, warnings = [], []
-        for g in glosses:
+        for g, spelled in compose(glosses):
+            if spelled is not None:  # fingerspelled word / number: rendered exactly as spelled
+                words.append(spelled)
+                continue
             e = self.vocabulary.get(g)
             if e is None:
                 words.append(g.lower().replace("_", " "))
@@ -224,13 +227,24 @@ class LanguageService:
         """Raw LLM rendering + list of verification problems. Raises OllamaError if unavailable."""
         if not self.llm_enabled:
             raise OllamaError("LLM is disabled")
+        units = compose(glosses)  # fingerspelled runs become one unit, e.g. SPELLED_ANU
         meanings = {}
-        for g in glosses:
+        for g, spelled in units:
+            if spelled is not None:
+                meanings[g] = f'the fingerspelled word or number "{spelled}" (keep it exactly as spelled)'
+                continue
             e = self.vocabulary.get(g)
             meanings[g] = e.english if e else g.lower()
-        system, user = gloss_to_text_messages(glosses, meanings, target_language)
+        unit_ids = [g for g, _ in units]
+        if not unit_ids:
+            raise OllamaError("nothing to render")
+        system, user = gloss_to_text_messages(unit_ids, meanings, target_language)
         out = await self.ollama.chat_json(system, user, GlossToTextLLM, model=model)  # type: ignore[union-attr]
-        return out, self._verify_llm(glosses, out, target_language)
+        problems = self._verify_llm(unit_ids, out, target_language)
+        for g, spelled in units:
+            if spelled is not None and spelled.lower() not in out.sentence.lower():
+                problems.append(f"spelled word {spelled!r} was not kept exactly")
+        return out, problems
 
     def _verify_llm(self, glosses: list[str], out: GlossToTextLLM, language: str) -> list[str]:
         """Return a list of violations; empty means the LLM output preserved the confirmed meaning."""

@@ -19,6 +19,8 @@ class PredictRequest(APIModel):
     frames: list[LandmarkFrameIn] = Field(min_length=1, max_length=300)
     kind: Literal["static", "dynamic", "auto"] = "auto"
     user_id: Optional[str] = Field(default=None, max_length=64)
+    camera_aspect: Optional[float] = Field(default=None, gt=0.2, lt=5.0,
+                                           description="camera frame width/height; default SIGNOVA_CAMERA_ASPECT")
 
 
 class PredictionOut(APIModel):
@@ -86,6 +88,8 @@ class BufferToken(APIModel):
     source: Literal["recognized", "confirmed", "corrected", "typed"]
     confidence: Optional[float] = None
     created_at: float
+    kind: Literal["sign", "letter", "digit", "space"] = "sign"
+    display: str = Field(default="", description="character for letter/digit tokens, the gloss for word signs")
 
 
 class BufferSnapshot(APIModel):

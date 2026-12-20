@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Iterable, Literal, Optional
 
 from ml.preprocessing.landmarks import LandmarkSequence
+from ml.fsutil import replace_with_retry
 
 SampleKind = Literal["static", "dynamic"]
 SAMPLE_ID_RE = re.compile(r"^[a-f0-9]{32}$")
@@ -63,7 +64,7 @@ def _atomic_write(path: Path, data: bytes) -> None:
     fd, tmp = tempfile.mkstemp(dir=str(path.parent), suffix=".tmp")
     with os.fdopen(fd, "wb") as fh:
         fh.write(data)
-    os.replace(tmp, path)
+    replace_with_retry(tmp, path)
 
 
 class DatasetStore:

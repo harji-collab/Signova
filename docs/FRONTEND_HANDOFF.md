@@ -65,3 +65,27 @@ implementations, not as design.
 
 * The scaffold UI is unstyled and has no routing library, i18n or tests.
 * It was type-checked and built (`npm run build`), and the dev proxy, WebSocket and local MediaPipe assets were smoke-tested over HTTP. Live webcam extraction was **not** exercised in an automated browser. Do the handedness check in the Training Studio ("raise your right hand").
+
+## 6. ISL alphabet & number model (backend change, 2026-12-20)
+
+A real model is now deployed: `static-v001-isl-alnum-mlp-20261219-210714`. It recognises **35 static
+hand-shapes, `FS_A`…`FS_Z` and `NUM_1`…`NUM_9`**, trained on a single-signer image dataset. See
+`docs/reports/isl_images/REPORT.md` for measured results and limitations. No frontend file was changed
+by this work. The items below are suggestions for the UI owner, and all of them are backward-compatible.
+
+1. **Camera aspect.** Connect with `/ws/recognition?user_id=local&aspect=${video.videoWidth / video.videoHeight}`,
+   or send `{"type":"configure","camera_aspect": w/h}` once the video metadata loads. If the UI sends nothing, the
+   backend assumes 4/3, which is correct only for the current 640×480 camera request. A wrong aspect
+   distorts hand geometry and lowers accuracy on portrait or 16:9 cameras.
+2. **Space button.** Send `{"type":"buffer","op":"space"}` to separate spelled words. Existing undo, clear,
+   confirm, dismiss and speak work unchanged.
+3. **Render `BufferToken.display`.** Letters and digits show as single characters (`A`, `4`); `_SPACE`
+   is `" "`. `buffer.text_preview` already joins them (`ANU 42`). Speak `literal_text` or `text` from
+   `gloss-to-text` as before.
+4. **Honest states.** `unknown` predictions carry reasons such as "two-handed sign but only one hand is
+   visible" or "hand shape unlike any trained sign". Show them as a hint like "Sign not recognized", never
+   as a letter.
+5. **Hold-to-confirm.** A letter is emitted after a steady hold (`SIGNOVA_STATIC_HOLD_FRAMES`, plus an optional
+   `SIGNOVA_STATIC_HOLD_MS`). `status.state == "holding"` can drive a progress ring.
+6. **Scope text.** Say "fingerspelling (A–Z) and numbers (1–9)". Do not imply that sentence-level ISL is
+   recognised.

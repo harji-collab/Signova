@@ -136,6 +136,8 @@ class RecognitionSession:
                 if t == "reset":
                     self.engine.reset()
                     return [self.status_message()]
+                if t == "configure":
+                    return self._configure(msg)
                 if t == "ping":
                     return [{"type": "pong", "t": msg.get("t")}]
                 if t == "get_state":
@@ -145,6 +147,14 @@ class RecognitionSession:
             except ValueError as exc:
                 return [{"type": "error", "code": "INVALID_REQUEST", "message": str(exc)}]
             return [{"type": "error", "code": "UNKNOWN_MESSAGE", "message": f"unknown message type {t!r}"}]
+
+    def _configure(self, msg: dict) -> list[dict]:
+        if "camera_aspect" in msg:
+            a = float(msg["camera_aspect"])
+            if not 0.2 < a < 5.0:
+                raise ValueError("camera_aspect must be width/height between 0.2 and 5")
+            self.engine.camera_aspect = a
+        return [{"type": "configured", "camera_aspect": round(self.engine.camera_aspect, 4)}]
 
     def _confirm(self, msg: dict) -> list[dict]:
         cid = str(msg.get("candidate_id"))
@@ -177,6 +187,8 @@ class RecognitionSession:
             self.buffer.undo()
         elif op == "clear":
             self.buffer.clear()
+        elif op == "space":
+            self.buffer.space()
         elif op == "delete":
             self.buffer.delete(str(msg.get("token_id")))
         elif op in ("replace", "insert", "append"):
